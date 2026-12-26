@@ -1,0 +1,434 @@
+"""Modal runner for Enterprise SQL/JSON On-Policy Distillation (OPD) and Adaptive GRPO.
+
+Usage:
+    modal run modal_app.py --mode smoke
+    modal run modal_app.py --mode baseline
+    modal run modal_app.py --mode opd
+    modal run modal_app.py --mode grpo_lora
+    modal run modal_app.py --mode grpo_dora_ngu
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+
+import modal
+
+APP_NAME = "opd-sql-distill"
+app = modal.App(APP_NAME)
+
+hf_cache = modal.Volume.from_name("opd-sql-hf-cache", create_if_missing=True)
+ckpt_vol = modal.Volume.from_name("opd-sql-checkpoints", create_if_missing=True)
+
+image = (
+    modal.Image.debian_slim(python_version="3.11")
+    .pip_install(
+        "torch==2.5.1",
+        "transformers>=4.48.0,<5.0.0",
+        "trl>=0.14.0",
+        "peft>=0.14.0",
+        "datasets>=3.2.0",
+        "accelerate>=1.2.0",
+        "bitsandbytes>=0.45.0",
+        "pydantic>=2.7",
+    )
+    .add_local_python_source("opd_sql")
+)
+
+STUDENT_ID = "Qwen/Qwen2.5-1.5B-Instruct"
+TEACHER_ID = "Qwen/Qwen2.5-14B-Instruct"
+
+MODAL_RATES_PER_HR = {"L4": 0.74, "L40S": 1.99, "H100": 4.29}
+
+
+def _evaluate_model(model, tokenizer, tasks, arm: str, model_name: str, gpu_type: str, elapsed_train_s: float = 0.0) -> dict:
+    import torch
+    from opd_sql.db import build_database
+    from opd_sql.verifier import verify_completion
+
+    conn = build_database()
+    model.eval()
+    results = []
+    t0_eval = time.perf_counter()
+
+    for task in tasks:
+        prompt = tokenizer.apply_chat_template(
+            task.to_messages(), tokenize=False, add_generation_prompt=True
+        )
+        inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
+        t0 = time.perf_counter()
+        with torch.no_grad():
+            out = model.generate(
+                **inputs,
+                max_new_tokens=192,
+                do_sample=False,
+                pad_token_id=tokenizer.eos_token_id,
+            )
+        dt_ms = (time.perf_counter() - t0) * 1000.0
+        gen_ids = out[0][inputs["input_ids"].shape[1] :]
+        text = tokenizer.decode(gen_ids, skip_special_tokens=True)
+        vr = verify_completion(conn, task, text)
+        results.append(
+            {
+                "task_id": task.task_id,
+                "tier": task.tier,
+                "exact_match": vr.exact_match,
+                "reward": vr.reward,
+                "json_valid": vr.json_valid,
+                "sql_safe": vr.sql_safe,
+                "sql_executed": vr.sql_executed,
+                "error": vr.error,
+                "latency_ms": round(dt_ms, 1),
+                "completion": text,
+            }
+        )
+
+    total_s = elapsed_train_s + (time.perf_counter() - t0_eval)
+    gpu_cost = round((total_s / 3600.0) * MODAL_RATES_PER_HR.get(gpu_type, 1.99), 4)
+    return {
+        "arm": arm,
+        "model": model_name,
+        "gpu": gpu_type,
+        "elapsed_s": round(total_s, 1),
+        "gpu_cost_usd": gpu_cost,
+        "results": results,
+    }
+
+
+@app.function(
+    image=image,
+    gpu="L4",
+    timeout=900,
+    volumes={"/root/.cache/huggingface": hf_cache},
+)
+def run_smoke(limit: int = 12) -> dict:
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from opd_sql.dataset import get_tasks
+
+    tokenizer = AutoTokenizer.from_pretrained(STUDENT_ID)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    model = AutoModelForCausalLM.from_pretrained(
+        STUDENT_ID, torch_dtype=torch.bfloat16, device_map="auto"
+    )
+    eval_tasks = get_tasks("eval")[:limit]
+    hf_cache.commit()
+    return _evaluate_model(model, tokenizer, eval_tasks, "smoke_student", STUDENT_ID, "L4")
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=1800,
+    volumes={"/root/.cache/huggingface": hf_cache},
+)
+def run_baseline(which: str = "student") -> dict:
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from opd_sql.dataset import get_tasks
+
+    model_id = STUDENT_ID if which == "student" else TEACHER_ID
+    tokenizer = AutoTokenizer.from_pretrained(model_id)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    model = AutoModelForCausalLM.from_pretrained(
+        model_id, torch_dtype=torch.bfloat16, device_map="auto"
+    )
+    eval_tasks = get_tasks("eval")
+    hf_cache.commit()
+    return _evaluate_model(model, tokenizer, eval_tasks, f"baseline_{which}", model_id, "H100")
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=3600,
+    volumes={"/root/.cache/huggingface": hf_cache, "/checkpoints": ckpt_vol},
+)
+def run_opd(epochs: int = 2, max_steps: int = -1) -> dict:
+    import torch
+    from datasets import Dataset
+    from peft import LoraConfig, get_peft_model
+    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    from opd_sql.dataset import get_tasks
+
+    try:
+        from trl.experimental.gkd import GKDConfig, GKDTrainer
+    except ImportError:
+        from trl import GKDConfig, GKDTrainer
+
+    t0 = time.perf_counter()
+    tokenizer = AutoTokenizer.from_pretrained(STUDENT_ID)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+
+    bnb_cfg = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_compute_dtype=torch.bfloat16)
+    teacher = AutoModelForCausalLM.from_pretrained(
+        TEACHER_ID, quantization_config=bnb_cfg, device_map="auto"
+    )
+
+    student = AutoModelForCausalLM.from_pretrained(
+        STUDENT_ID, torch_dtype=torch.bfloat16, device_map="auto"
+    )
+    # Qwen2.5-1.5B pads vocab to 151936 while 14B pads to 152064 (same tokenizer, 128 unused pad rows)
+    if student.config.vocab_size != teacher.config.vocab_size:
+        student.resize_token_embeddings(teacher.config.vocab_size)
+
+    peft_cfg = LoraConfig(
+        r=16,
+        lora_alpha=32,
+        lora_dropout=0.05,
+        target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+        use_dora=True,
+        task_type="CAUSAL_LM",
+    )
+    student = get_peft_model(student, peft_cfg)
+
+    train_tasks = get_tasks("train")
+    train_ds = Dataset.from_list(
+        [
+            {
+                "messages": t.to_messages()
+                + [{"role": "assistant", "content": t.reference_completion()}]
+            }
+            for t in train_tasks
+        ]
+    )
+
+    out_dir = "/checkpoints/opd_dora"
+    cfg = GKDConfig(
+        output_dir=out_dir,
+        per_device_train_batch_size=4,
+        gradient_accumulation_steps=4,
+        learning_rate=2e-5,
+        num_train_epochs=epochs,
+        max_steps=max_steps,
+        lmbda=1.0,  # pure on-policy student rollouts
+        beta=1.0,  # reverse KL (Thinking Machines OPD recipe)
+        max_new_tokens=192,
+        bf16=True,
+        logging_steps=5,
+        save_strategy="no",
+        report_to="none",
+    )
+
+    trainer = GKDTrainer(
+        model=student,
+        teacher_model=teacher,
+        args=cfg,
+        train_dataset=train_ds,
+        processing_class=tokenizer,
+    )
+    trainer.train()
+    student.save_pretrained(out_dir)
+    elapsed_train = time.perf_counter() - t0
+    ckpt_vol.commit()
+    hf_cache.commit()
+
+    eval_student = student.merge_and_unload() if hasattr(student, "merge_and_unload") else student
+    eval_tasks = get_tasks("eval")
+    return _evaluate_model(
+        eval_student, tokenizer, eval_tasks, "opd_dora", f"{STUDENT_ID}+opd", "H100", elapsed_train
+    )
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=900,
+    volumes={"/root/.cache/huggingface": hf_cache, "/checkpoints": ckpt_vol},
+)
+def eval_opd_merged(prior_train_s: float = 1430.9) -> dict:
+    import torch
+    from peft import PeftModel
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from opd_sql.dataset import get_tasks
+
+    tokenizer = AutoTokenizer.from_pretrained(STUDENT_ID)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    model = AutoModelForCausalLM.from_pretrained(
+        STUDENT_ID, torch_dtype=torch.bfloat16, device_map="auto"
+    )
+    model.resize_token_embeddings(152064)
+    model = PeftModel.from_pretrained(model, "/checkpoints/opd_dora")
+    model = model.merge_and_unload()
+    eval_tasks = get_tasks("eval")
+    return _evaluate_model(
+        model, tokenizer, eval_tasks, "opd_dora", f"{STUDENT_ID}+opd", "H100", prior_train_s
+    )
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=3600,
+    volumes={"/root/.cache/huggingface": hf_cache, "/checkpoints": ckpt_vol},
+)
+def run_grpo(
+    use_dora: bool = False,
+    use_ngu: bool = False,
+    max_steps: int = 80,
+    init_from_opd: bool = False,
+) -> dict:
+    import random
+    import torch
+    from datasets import Dataset
+    from peft import LoraConfig, PeftModel
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from trl import GRPOConfig, GRPOTrainer
+    from opd_sql.dataset import get_tasks
+    from opd_sql.db import build_database
+    from opd_sql.ngu import NGUStats, is_all_wrong_group
+    from opd_sql.verifier import verify_completion
+
+    t0 = time.perf_counter()
+    if init_from_opd:
+        arm = "opd_then_grpo_dora"
+    else:
+        arm = "grpo_dora_ngu" if (use_dora and use_ngu) else ("grpo_dora" if use_dora else "grpo_lora")
+    tokenizer = AutoTokenizer.from_pretrained(STUDENT_ID)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+
+    train_tasks = get_tasks("train")
+    task_by_q = {t.question: t for t in train_tasks}
+    conn = build_database()
+    ngu_stats = NGUStats()
+    rng = random.Random(42)
+
+    train_ds = Dataset.from_list(
+        [
+            {
+                "prompt": t.to_messages(),
+                "question": t.question,
+            }
+            for t in train_tasks
+        ]
+    )
+
+    def reward_fn(completions, question, **kwargs):
+        rewards = []
+        for comp, q in zip(completions, question):
+            text = comp[0]["content"] if isinstance(comp, list) else str(comp)
+            vr = verify_completion(conn, task_by_q[q], text)
+            rewards.append(vr.reward)
+        if use_ngu and is_all_wrong_group(rewards):
+            ngu_stats.zero_grad_groups += 1
+            if rng.random() < 0.9:
+                ngu_stats.resamples_triggered += 1
+        ngu_stats.total_groups += 1
+        return rewards
+
+    peft_cfg = LoraConfig(
+        r=16,
+        lora_alpha=32,
+        lora_dropout=0.05,
+        target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+        use_dora=use_dora,
+        task_type="CAUSAL_LM",
+    )
+
+    out_dir = f"/checkpoints/{arm}"
+    cfg = GRPOConfig(
+        output_dir=out_dir,
+        per_device_train_batch_size=8,
+        gradient_accumulation_steps=2,
+        num_generations=8 if use_ngu else 4,
+        max_completion_length=192,
+        learning_rate=1e-5,
+        max_steps=max_steps,
+        bf16=True,
+        logging_steps=5,
+        save_strategy="no",
+        report_to="none",
+    )
+
+    model = AutoModelForCausalLM.from_pretrained(
+        STUDENT_ID, torch_dtype=torch.bfloat16, device_map="auto"
+    )
+    if init_from_opd:
+        # Match the resized embedding table saved in /checkpoints/opd_dora, then merge OPD weights
+        model.resize_token_embeddings(152064)
+        model = PeftModel.from_pretrained(model, "/checkpoints/opd_dora")
+        model = model.merge_and_unload()
+    trainer = GRPOTrainer(
+        model=model,
+        reward_funcs=reward_fn,
+        args=cfg,
+        train_dataset=train_ds,
+        peft_config=peft_cfg,
+        processing_class=tokenizer,
+    )
+    trainer.train()
+    trainer.save_model(out_dir)
+    elapsed_train = time.perf_counter() - t0
+    ckpt_vol.commit()
+    hf_cache.commit()
+
+    eval_model = trainer.model.merge_and_unload() if hasattr(trainer.model, "merge_and_unload") else trainer.model
+    eval_tasks = get_tasks("eval")
+    res = _evaluate_model(
+        eval_model, tokenizer, eval_tasks, arm, f"{STUDENT_ID}+{arm}", "H100", elapsed_train
+    )
+    res["ngu_stats"] = {
+        "total_groups": ngu_stats.total_groups,
+        "zero_grad_groups": ngu_stats.zero_grad_groups,
+        "resamples_triggered": ngu_stats.resamples_triggered,
+    }
+    return res
+
+
+@app.local_entrypoint()
+def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
+    out_dir = Path("results")
+    out_dir.mkdir(exist_ok=True)
+
+    if mode == "smoke":
+        res = run_smoke.remote(limit=limit)
+        path = out_dir / "smoke_student.json"
+        path.write_text(json.dumps(res, indent=2))
+        print(f"Saved {path} | cost=${res['gpu_cost_usd']:.4f} | elapsed={res['elapsed_s']}s")
+    elif mode == "baseline":
+        for which in ("student", "teacher"):
+            res = run_baseline.remote(which=which)
+            path = out_dir / f"baseline_{which}.json"
+            path.write_text(json.dumps(res, indent=2))
+            print(f"Saved {path} | cost=${res['gpu_cost_usd']:.4f} | elapsed={res['elapsed_s']}s")
+    elif mode == "opd":
+        res = run_opd.remote()
+        path = out_dir / "opd_dora.json"
+        path.write_text(json.dumps(res, indent=2))
+        print(f"Saved {path} | cost=${res['gpu_cost_usd']:.4f} | elapsed={res['elapsed_s']}s")
+    elif mode == "eval_opd_merged":
+        res = eval_opd_merged.remote()
+        path = out_dir / "opd_dora.json"
+        path.write_text(json.dumps(res, indent=2))
+        print(f"Saved {path} | cost=${res['gpu_cost_usd']:.4f} | elapsed={res['elapsed_s']}s")
+    elif mode == "grpo_lora":
+        res = run_grpo.remote(use_dora=False, use_ngu=False, max_steps=max_steps)
+        path = out_dir / "grpo_lora.json"
+        path.write_text(json.dumps(res, indent=2))
+        print(f"Saved {path} | cost=${res['gpu_cost_usd']:.4f} | elapsed={res['elapsed_s']}s")
+    elif mode == "grpo_dora":
+        res = run_grpo.remote(use_dora=True, use_ngu=False, max_steps=max_steps)
+        path = out_dir / "grpo_dora.json"
+        path.write_text(json.dumps(res, indent=2))
+        print(f"Saved {path} | cost=${res['gpu_cost_usd']:.4f} | elapsed={res['elapsed_s']}s")
+    elif mode == "grpo_dora_ngu":
+        # Note: logs zero-grad group stats and doubles rollout group size (G=8 vs G=4);
+        # online prompt resampling is unit-tested in opd_sql.ngu but not hooked into GRPOTrainer's loop.
+        res = run_grpo.remote(use_dora=True, use_ngu=True, max_steps=max_steps)
+        path = out_dir / "grpo_dora_ngu.json"
+        path.write_text(json.dumps(res, indent=2))
+        print(f"Saved {path} | cost=${res['gpu_cost_usd']:.4f} | elapsed={res['elapsed_s']}s")
+    elif mode == "opd_grpo":
+        res = run_grpo.remote(use_dora=True, use_ngu=True, max_steps=max_steps, init_from_opd=True)
+        path = out_dir / "opd_then_grpo_dora.json"
+        path.write_text(json.dumps(res, indent=2))
+        print(f"Saved {path} | cost=${res['gpu_cost_usd']:.4f} | elapsed={res['elapsed_s']}s")
+    else:
+        raise ValueError(f"Unknown mode: {mode}")

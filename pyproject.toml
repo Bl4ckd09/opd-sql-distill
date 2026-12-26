@@ -1,0 +1,20 @@
+[project]
+name = "opd-sql-distill"
+version = "0.1.0"
+description = "On-policy distillation (OPD) and adaptive GRPO (DoRA + Never Give Up) for enterprise SQL/JSON tool-calling on Modal"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+modal = [
+    "modal>=0.73",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
