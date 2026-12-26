@@ -1,6 +1,6 @@
 # Results: Enterprise SQL + JSON Tool-Calling Distillation & RLVR
 
-Evaluated on **55 held-out in-domain SaaS tasks** (165 train / 55 eval) and **40 unseen OOD Healthcare tasks** (`hospitals`, `clinicians`, `visits`, `claims` — zero schema overlap with training) on Modal H100 (`test-for-sun`). All PEFT arms merged via `merge_and_unload()` before eval. Total GPU spend across all runs: **$9.59**.
+Evaluated on 55 held-out synthetic SaaS tasks and 40 synthetic healthcare tasks with a different schema. Training used 165 synthetic SaaS tasks. Runs used Modal H100s, and all adapter-trained models were merged before evaluation. Total GPU spend was $9.59.
 
 ## Summary (1.5B vs 3B vs 14B Teacher)
 
@@ -35,23 +35,27 @@ Evaluated on **55 held-out in-domain SaaS tasks** (165 train / 55 eval) and **40
 
 ## Key Findings & FDE Takeaways
 
-1. **Scaling student from 1.5B -> 3B unlocked +29.1 pts from 22-step OPD (`49.1% -> 78.2%`, 43/55) and 80.0% (44/55) after chaining GRPO.** `opd_then_grpo_3b_dora` matched the 14B teacher on `filter` (11/11), `aggregate` (12/12), and `unanswerable` (6/7) at **676 ms p50** (vs 1037 ms for 14B). Note that the `+1/55` ID (`78.2% -> 80.0%`) and `-1/40` OOD (`80.0% -> 77.5%`) deltas from GRPO on 3B are within 1-seed noise (`entropy` was already 0.07 after OPD), showing OPD did ~95% of the work.
-2. **Cross-schema OOD eval exposed a real specialization tradeoff.** On the unseen Healthcare schema (40 tasks), 1.5B OPD gained **+12.5 pts OOD** (`42.5% -> 55.0%`, `0/6 -> 2/6` unanswerable), proving generalizable formatting/refusal transfer. By contrast, 3B OPD traded `-7.5 pts` OOD (`87.5% -> 80.0%`) for `+29.1 pts` in-domain — a classic single-customer specialization vs general-schema tradeoff to flag in FDE customer pilots.
-3. **Isolated DoRA beat LoRA at identical `G=4` (+5.5 pts, confirming PeRL).** `grpo_dora` (56.4%, 31/55) beat `grpo_lora` (50.9%, 28/55) across JSON validity (98.2% vs 90.9%), SQL execution (72.7% vs 67.3%), and latency (601 ms vs 751 ms).
-4. **Pure RLVR hit a zero-gradient wall on `unanswerable` (0/7 across all pure GRPO arms).** Dense teacher logits (OPD) broke through on both 1.5B (`3/7`) and 3B (`6/7`).
-5. **FDE deployment recommendation.** For a single-customer enterprise warehouse, a 3B OPD model (`78.2%` exact, `664 ms` p50, ~$0.25/1k queries vs ~$6.50/1k frontier API) handles `filter`, `aggregate`, `unanswerable`, and most `join` queries directly, escalating only complex `analytics` / low-confidence queries to a 14B+ model.
+1. The 3B student went from 49.1% to 78.2% in-domain after 22 OPD steps. Adding GRPO improved one of 55 in-domain answers and lost one of 40 healthcare answers. These results are from one seed.
+2. On the healthcare schema, 1.5B OPD improved from 42.5% to 55.0%. The 3B student dropped from 87.5% to 80.0% after OPD despite improving in-domain.
+3. At a rollout group size of four, DoRA scored 56.4% versus 50.9% for LoRA.
+4. The pure GRPO arms got none of the seven unanswerable SaaS tasks right. After OPD, the 1.5B student got three right and the 3B student got six right.
+5. The 3B OPD student reached 78.2% exact match at 664 ms p50, versus 90.9% at 1,037 ms for the 14B teacher. The benchmark did not measure a frontier API or validate production deployment.
 
 ## Reproduce
 
+Follow the [setup instructions](README.md#quickstart) first. These commands run paid GPU jobs. Review the [model licenses](README.md#data-and-licenses) before running the 3B arms.
+
 ```bash
-uv run --extra dev pytest -v
-PYTHONPATH=src modal-pick run modal_app.py --mode baseline
-PYTHONPATH=src modal-pick run modal_app.py --mode opd
-PYTHONPATH=src modal-pick run modal_app.py --mode grpo_lora --max-steps 80
-PYTHONPATH=src modal-pick run modal_app.py --mode grpo_dora --max-steps 80
-PYTHONPATH=src modal-pick run modal_app.py --mode opd_grpo --max-steps 80
-PYTHONPATH=src modal-pick run modal_app.py --mode eval_ood_existing
-PYTHONPATH=src modal-pick run modal_app.py --mode baseline_3b
-PYTHONPATH=src modal-pick run modal_app.py --mode opd_3b
-PYTHONPATH=src uv run python -m opd_sql.report results/
+uv run --locked --extra dev pytest -q
+PYTHONPATH=src modal run modal_app.py --mode baseline
+PYTHONPATH=src modal run modal_app.py --mode opd
+PYTHONPATH=src modal run modal_app.py --mode grpo_lora --max-steps 80
+PYTHONPATH=src modal run modal_app.py --mode grpo_dora --max-steps 80
+PYTHONPATH=src modal run modal_app.py --mode grpo_dora_ngu --max-steps 80
+PYTHONPATH=src modal run modal_app.py --mode opd_grpo --max-steps 80
+PYTHONPATH=src modal run modal_app.py --mode eval_ood_existing
+PYTHONPATH=src modal run modal_app.py --mode baseline_3b
+PYTHONPATH=src modal run modal_app.py --mode opd_3b
+PYTHONPATH=src modal run modal_app.py --mode opd_grpo_3b --max-steps 80
+PYTHONPATH=src uv run --locked python -m opd_sql.report results/
 ```
