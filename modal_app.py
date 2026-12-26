@@ -38,17 +38,27 @@ image = (
 )
 
 STUDENT_ID = "Qwen/Qwen2.5-1.5B-Instruct"
+STUDENT_3B_ID = "Qwen/Qwen2.5-3B-Instruct"
 TEACHER_ID = "Qwen/Qwen2.5-14B-Instruct"
 
 MODAL_RATES_PER_HR = {"L4": 0.74, "L40S": 1.99, "H100": 4.29}
 
 
-def _evaluate_model(model, tokenizer, tasks, arm: str, model_name: str, gpu_type: str, elapsed_train_s: float = 0.0) -> dict:
+def _evaluate_model(
+    model,
+    tokenizer,
+    tasks,
+    arm: str,
+    model_name: str,
+    gpu_type: str,
+    elapsed_train_s: float = 0.0,
+    db_fn=None,
+) -> dict:
     import torch
     from opd_sql.db import build_database
     from opd_sql.verifier import verify_completion
 
-    conn = build_database()
+    conn = (db_fn or build_database)()
     model.eval()
     results = []
     t0_eval = time.perf_counter()
@@ -382,6 +392,189 @@ def run_grpo(
     return res
 
 
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=1800,
+    volumes={"/root/.cache/huggingface": hf_cache, "/checkpoints": ckpt_vol},
+)
+def run_ood_eval(arm: str, base_model: str, adapter_dir: str | None = None, resized_vocab: bool = False) -> dict:
+    import torch
+    from peft import PeftModel
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from opd_sql.ood_db import OOD_TASKS, build_ood_database
+
+    tokenizer = AutoTokenizer.from_pretrained(base_model)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    model = AutoModelForCausalLM.from_pretrained(
+        base_model, torch_dtype=torch.bfloat16, device_map="auto"
+    )
+    if resized_vocab:
+        model.resize_token_embeddings(152064)
+    if adapter_dir:
+        model = PeftModel.from_pretrained(model, adapter_dir)
+        model = model.merge_and_unload()
+    hf_cache.commit()
+    return _evaluate_model(
+        model, tokenizer, OOD_TASKS, f"{arm}_ood", base_model, "H100", db_fn=build_ood_database
+    )
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=3600,
+    volumes={"/root/.cache/huggingface": hf_cache, "/checkpoints": ckpt_vol},
+)
+def run_3b_pipeline(stage: str = "baseline", max_steps: int = 80) -> dict:
+    """Run baseline, OPD (22 steps, DoRA), or OPD->GRPO (80 steps, DoRA) for Qwen2.5-3B-Instruct,
+    returning both in-domain (55 SaaS) and OOD (40 Healthcare) eval dicts."""
+    import torch
+    from datasets import Dataset
+    from peft import LoraConfig, PeftModel, get_peft_model
+    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    from trl import GRPOConfig, GRPOTrainer
+    from opd_sql.dataset import get_tasks
+    from opd_sql.db import build_database
+    from opd_sql.ood_db import OOD_TASKS, build_ood_database
+    from opd_sql.verifier import verify_completion
+
+    try:
+        from trl.experimental.gkd import GKDConfig, GKDTrainer
+    except ImportError:
+        from trl import GKDConfig, GKDTrainer
+
+    t0 = time.perf_counter()
+    tokenizer = AutoTokenizer.from_pretrained(STUDENT_3B_ID)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+
+    elapsed_train = 0.0
+    if stage == "baseline":
+        arm = "baseline_3b"
+        eval_model = AutoModelForCausalLM.from_pretrained(
+            STUDENT_3B_ID, torch_dtype=torch.bfloat16, device_map="auto"
+        )
+    elif stage == "opd":
+        arm = "opd_3b_dora"
+        bnb_cfg = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_compute_dtype=torch.bfloat16)
+        teacher = AutoModelForCausalLM.from_pretrained(
+            TEACHER_ID, quantization_config=bnb_cfg, device_map="auto"
+        )
+        student = AutoModelForCausalLM.from_pretrained(
+            STUDENT_3B_ID, torch_dtype=torch.bfloat16, device_map="auto"
+        )
+        if student.config.vocab_size != teacher.config.vocab_size:
+            student.resize_token_embeddings(teacher.config.vocab_size)
+        peft_cfg = LoraConfig(
+            r=16,
+            lora_alpha=32,
+            lora_dropout=0.05,
+            target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+            use_dora=True,
+            task_type="CAUSAL_LM",
+        )
+        student = get_peft_model(student, peft_cfg)
+        train_ds = Dataset.from_list(
+            [
+                {"messages": t.to_messages() + [{"role": "assistant", "content": t.reference_completion()}]}
+                for t in get_tasks("train")
+            ]
+        )
+        out_dir = "/checkpoints/opd_3b_dora"
+        cfg = GKDConfig(
+            output_dir=out_dir,
+            per_device_train_batch_size=4,
+            gradient_accumulation_steps=4,
+            learning_rate=2e-5,
+            num_train_epochs=2,
+            lmbda=1.0,
+            beta=1.0,
+            max_new_tokens=192,
+            bf16=True,
+            logging_steps=5,
+            save_strategy="no",
+            report_to="none",
+        )
+        trainer = GKDTrainer(
+            model=student,
+            teacher_model=teacher,
+            args=cfg,
+            train_dataset=train_ds,
+            processing_class=tokenizer,
+        )
+        trainer.train()
+        student.save_pretrained(out_dir)
+        elapsed_train = time.perf_counter() - t0
+        ckpt_vol.commit()
+        eval_model = student.merge_and_unload()
+    elif stage == "opd_grpo":
+        arm = "opd_then_grpo_3b_dora"
+        base = AutoModelForCausalLM.from_pretrained(
+            STUDENT_3B_ID, torch_dtype=torch.bfloat16, device_map="auto"
+        )
+        base.resize_token_embeddings(152064)
+        merged_opd = PeftModel.from_pretrained(base, "/checkpoints/opd_3b_dora").merge_and_unload()
+
+        train_tasks = get_tasks("train")
+        task_by_q = {t.question: t for t in train_tasks}
+        conn = build_database()
+        train_ds = Dataset.from_list([{"prompt": t.to_messages(), "question": t.question} for t in train_tasks])
+
+        def reward_fn(completions, question, **kwargs):
+            rewards = []
+            for comp, q in zip(completions, question):
+                text = comp[0]["content"] if isinstance(comp, list) else str(comp)
+                rewards.append(verify_completion(conn, task_by_q[q], text).reward)
+            return rewards
+
+        peft_cfg = LoraConfig(
+            r=16,
+            lora_alpha=32,
+            lora_dropout=0.05,
+            target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+            use_dora=True,
+            task_type="CAUSAL_LM",
+        )
+        out_dir = "/checkpoints/opd_then_grpo_3b_dora"
+        cfg = GRPOConfig(
+            output_dir=out_dir,
+            per_device_train_batch_size=8,
+            gradient_accumulation_steps=2,
+            num_generations=4,
+            max_completion_length=192,
+            learning_rate=1e-5,
+            max_steps=max_steps,
+            bf16=True,
+            logging_steps=5,
+            save_strategy="no",
+            report_to="none",
+        )
+        trainer = GRPOTrainer(
+            model=merged_opd,
+            reward_funcs=reward_fn,
+            args=cfg,
+            train_dataset=train_ds,
+            peft_config=peft_cfg,
+            processing_class=tokenizer,
+        )
+        trainer.train()
+        trainer.save_model(out_dir)
+        elapsed_train = time.perf_counter() - t0
+        ckpt_vol.commit()
+        eval_model = trainer.model.merge_and_unload()
+    else:
+        raise ValueError(f"Unknown 3B stage: {stage}")
+
+    hf_cache.commit()
+    id_res = _evaluate_model(eval_model, tokenizer, get_tasks("eval"), arm, STUDENT_3B_ID, "H100", elapsed_train)
+    ood_res = _evaluate_model(
+        eval_model, tokenizer, OOD_TASKS, f"{arm}_ood", STUDENT_3B_ID, "H100", 0.0, db_fn=build_ood_database
+    )
+    return {"id": id_res, "ood": ood_res}
+
+
 @app.local_entrypoint()
 def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
     out_dir = Path("results")
@@ -430,5 +623,26 @@ def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
         path = out_dir / "opd_then_grpo_dora.json"
         path.write_text(json.dumps(res, indent=2))
         print(f"Saved {path} | cost=${res['gpu_cost_usd']:.4f} | elapsed={res['elapsed_s']}s")
+    elif mode == "eval_ood_existing":
+        specs = [
+            ("baseline_student", STUDENT_ID, None, False),
+            ("opd_dora", STUDENT_ID, "/checkpoints/opd_dora", True),
+            ("baseline_teacher", TEACHER_ID, None, False),
+        ]
+        for arm, base_m, adir, resized in specs:
+            res = run_ood_eval.remote(arm=arm, base_model=base_m, adapter_dir=adir, resized_vocab=resized)
+            path = out_dir / f"{arm}_ood.json"
+            path.write_text(json.dumps(res, indent=2))
+            print(f"Saved {path} | cost=${res['gpu_cost_usd']:.4f} | elapsed={res['elapsed_s']}s")
+    elif mode in ("baseline_3b", "opd_3b", "opd_grpo_3b"):
+        stage = {"baseline_3b": "baseline", "opd_3b": "opd", "opd_grpo_3b": "opd_grpo"}[mode]
+        out = run_3b_pipeline.remote(stage=stage, max_steps=max_steps)
+        id_name = out["id"]["arm"]
+        (out_dir / f"{id_name}.json").write_text(json.dumps(out["id"], indent=2))
+        (out_dir / f"{id_name}_ood.json").write_text(json.dumps(out["ood"], indent=2))
+        print(
+            f"Saved {id_name}.json + {id_name}_ood.json | "
+            f"cost=${out['id']['gpu_cost_usd'] + out['ood']['gpu_cost_usd']:.4f}"
+        )
     else:
         raise ValueError(f"Unknown mode: {mode}")

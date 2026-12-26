@@ -111,3 +111,15 @@ def test_export_and_report(tmp_path: Path):
     (res_dir / "baseline_student.json").write_text(json.dumps(sample))
     md = render_markdown(res_dir)
     assert "baseline_student" in md and "100.0%" in md
+
+
+def test_ood_healthcare_schema_and_all_40_tasks():
+    from opd_sql.ood_db import OOD_TASKS, build_ood_database
+
+    conn = build_ood_database()
+    assert len(OOD_TASKS) == 40
+    assert {t.tier for t in OOD_TASKS} == {"filter", "aggregate", "join", "analytics", "unanswerable"}
+    for task in OOD_TASKS:
+        res = verify_completion(conn, task, task.reference_completion())
+        assert res.exact_match, f"{task.task_id} failed: {res}"
+        assert res.reward == 1.0
