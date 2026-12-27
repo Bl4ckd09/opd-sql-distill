@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from opd_sql.difficulty import summarize
+from opd_sql.difficulty import mixed_task_ids, summarize
 
 
 def _row(task_id, tier, rewards, exact):
@@ -45,3 +45,21 @@ def test_too_few_samples_raises():
     rows = [_row("t", "filter", [1.0, 0.0], [True, False])]
     with pytest.raises(ValueError):
         summarize(rows, group_size=4)
+
+
+def test_mixed_task_ids_keeps_only_mixed_in_order():
+    rows = [
+        _row("always_right", "filter", [1.0, 1.0], [True, True]),
+        _row("mixed_b", "join", [1.0, 0.0], [True, False]),
+        _row("always_wrong", "filter", [0.0, 0.0], [False, False]),
+        _row("mixed_a", "join", [0.0, 1.0], [False, True]),
+    ]
+    assert mixed_task_ids(rows) == ["mixed_b", "mixed_a"]
+
+
+def test_mixed_task_ids_empty_when_none():
+    rows = [
+        _row("always_right", "filter", [1.0, 1.0], [True, True]),
+        _row("always_wrong", "join", [0.0, 0.0], [False, False]),
+    ]
+    assert mixed_task_ids(rows) == []

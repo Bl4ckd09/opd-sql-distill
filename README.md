@@ -16,7 +16,7 @@ Updated 27 December 2026. In the first version, 36 of the 55 evaluation tasks sh
 | `opd_then_grpo_3b_dora` (3B OPD, then GRPO) | 65.5% (36/55) | 82.5% (33/40) | $1.26 |
 | `baseline_teacher` (14B) | 94.5% (52/55) | not rerun | $0.15 |
 
-OPD fixed 12 answers and broke 2. GRPO added 2 more, which is too few to separate from chance with one seed. Neither step helped on the healthcare schema. [RESULTS.md](RESULTS.md) has the breakdown and the first version's scores.
+OPD fixed 12 answers and broke 2. GRPO added 2 more, which is too few to separate from chance with one seed. Training GRPO only on tasks the model sometimes gets right averaged 37.3 of 55 over three seeds, compared with 35.3 on all tasks. Neither step helped on the healthcare schema. [RESULTS.md](RESULTS.md) has the breakdown and the first version's scores.
 
 ## Arms
 

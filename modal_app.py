@@ -7,6 +7,7 @@ Usage:
     modal run modal_app.py --mode grpo_lora
     modal run modal_app.py --mode grpo_dora_ngu
     modal run modal_app.py --mode rollout_difficulty
+    modal run modal_app.py --mode grpo_focus
 """
 
 from __future__ import annotations
@@ -429,10 +430,21 @@ def run_ood_eval(arm: str, base_model: str, adapter_dir: str | None = None, resi
     timeout=3600,
     volumes={"/root/.cache/huggingface": hf_cache, "/checkpoints": ckpt_vol},
 )
-def run_3b_pipeline(stage: str = "baseline", max_steps: int = 80) -> dict:
+def run_3b_pipeline(
+    stage: str = "baseline",
+    max_steps: int = 80,
+    seed: int | None = None,
+    task_ids: list[str] | None = None,
+    arm_name: str | None = None,
+) -> dict:
     """Run baseline, OPD (22 steps, DoRA), or OPD->GRPO (80 steps, DoRA) for Qwen2.5-3B-Instruct,
     returning both in-domain (55 SaaS) and OOD (40 Healthcare) eval dicts."""
+    if stage != "opd_grpo" and (seed is not None or task_ids is not None or arm_name is not None):
+        raise ValueError("seed, task_ids, and arm_name apply only to stage opd_grpo")
+
     import torch
+    import transformers
+    import trl
     from datasets import Dataset
     from peft import LoraConfig, PeftModel, get_peft_model
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
@@ -512,7 +524,9 @@ def run_3b_pipeline(stage: str = "baseline", max_steps: int = 80) -> dict:
         ckpt_vol.commit()
         eval_model = student.merge_and_unload()
     elif stage == "opd_grpo":
-        arm = "opd_then_grpo_3b_dora"
+        if seed is not None:
+            transformers.set_seed(seed)
+        arm = arm_name if arm_name is not None else "opd_then_grpo_3b_dora"
         base = AutoModelForCausalLM.from_pretrained(
             STUDENT_3B_ID, torch_dtype=torch.bfloat16, device_map="auto"
         )
@@ -520,6 +534,15 @@ def run_3b_pipeline(stage: str = "baseline", max_steps: int = 80) -> dict:
         merged_opd = PeftModel.from_pretrained(base, "/checkpoints/family_v2/opd_3b_dora").merge_and_unload()
 
         train_tasks = get_tasks("train")
+        if task_ids is not None:
+            if not task_ids:
+                raise ValueError("task_ids is empty")
+            train_id_set = {t.task_id for t in train_tasks}
+            unknown = [tid for tid in task_ids if tid not in train_id_set]
+            if unknown:
+                raise ValueError(f"task_ids not in train: {unknown}")
+            wanted = set(task_ids)
+            train_tasks = [t for t in train_tasks if t.task_id in wanted]
         task_by_q = {t.question: t for t in train_tasks}
         conn = build_database()
         train_ds = Dataset.from_list([{"prompt": t.to_messages(), "question": t.question} for t in train_tasks])
@@ -539,8 +562,8 @@ def run_3b_pipeline(stage: str = "baseline", max_steps: int = 80) -> dict:
             use_dora=True,
             task_type="CAUSAL_LM",
         )
-        out_dir = "/checkpoints/family_v2/opd_then_grpo_3b_dora"
-        cfg = GRPOConfig(
+        out_dir = f"/checkpoints/family_v2/{arm}"
+        cfg_kw = dict(
             output_dir=out_dir,
             per_device_train_batch_size=8,
             gradient_accumulation_steps=2,
@@ -553,6 +576,9 @@ def run_3b_pipeline(stage: str = "baseline", max_steps: int = 80) -> dict:
             save_strategy="no",
             report_to="none",
         )
+        if seed is not None:
+            cfg_kw["seed"] = seed
+        cfg = GRPOConfig(**cfg_kw)
         trainer = GRPOTrainer(
             model=merged_opd,
             reward_funcs=reward_fn,
@@ -574,7 +600,20 @@ def run_3b_pipeline(stage: str = "baseline", max_steps: int = 80) -> dict:
     ood_res = _evaluate_model(
         eval_model, tokenizer, OOD_TASKS, f"{arm}_ood", STUDENT_3B_ID, "H100", 0.0, db_fn=build_ood_database
     )
-    return {"id": id_res, "ood": ood_res}
+    out = {"id": id_res, "ood": ood_res}
+    if stage == "opd_grpo":
+        out["train"] = {
+            "seed": seed,
+            "n_train_tasks": len(train_tasks),
+            "task_ids": task_ids,
+            "max_steps": max_steps,
+            "log_history": trainer.state.log_history,
+            "trl": str(trl.__version__),
+            "transformers": str(transformers.__version__),
+            "torch": str(torch.__version__),
+        }
+        out = json.loads(json.dumps(out))
+    return out
 
 
 def _generation_settings(cfg) -> dict:
@@ -809,5 +848,45 @@ def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
         path = diag_dir / "opd_3b_rollout_difficulty.json"
         path.write_text(json.dumps(res, indent=2))
         print(render(summarize(res["rows"])))
+    elif mode == "grpo_focus":
+        from opd_sql.difficulty import mixed_task_ids
+
+        diag = json.loads(Path("results/diagnostics/opd_3b_rollout_difficulty.json").read_text())
+        mixed = mixed_task_ids(diag["rows"])
+        focus_dir = Path("results/grpo_focus")
+        focus_dir.mkdir(parents=True, exist_ok=True)
+        jobs = []
+        for arm, ids in (("grpo_all", None), ("grpo_focus", mixed)):
+            for seed in (42, 43, 44):
+                name = f"{arm}_s{seed}"
+                jobs.append(
+                    (
+                        name,
+                        run_3b_pipeline.spawn(
+                            stage="opd_grpo",
+                            max_steps=max_steps,
+                            seed=seed,
+                            task_ids=ids,
+                            arm_name=name,
+                        ),
+                    )
+                )
+        failed = False
+        for name, handle in jobs:
+            try:
+                out = handle.get()
+            except Exception as exc:
+                failed = True
+                print(f"{name} FAILED {exc}")
+                continue
+            path = focus_dir / f"{name}.json"
+            path.write_text(json.dumps(out, indent=2))
+            id_rows = out["id"]["results"]
+            ood_rows = out["ood"]["results"]
+            id_exact = sum(1 for r in id_rows if r["exact_match"]) / len(id_rows)
+            ood_exact = sum(1 for r in ood_rows if r["exact_match"]) / len(ood_rows)
+            print(f"{name} id_exact={id_exact:.4f} ood_exact={ood_exact:.4f}")
+        if failed:
+            raise SystemExit(1)
     else:
         raise ValueError(f"Unknown mode: {mode}")

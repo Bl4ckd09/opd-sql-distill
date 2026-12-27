@@ -12,6 +12,15 @@ def _comb_frac(successes: int, n: int, k: int) -> float:
     return comb(successes, k) / comb(n, k)
 
 
+def mixed_task_ids(rows) -> list[str]:
+    ids = []
+    for row in rows:
+        exact = row["exact"]
+        if any(exact) and not all(exact):
+            ids.append(row["task_id"])
+    return ids
+
+
 def summarize(rows, group_size: int = 4) -> dict:
     if group_size < 1:
         raise ValueError("group_size must be >= 1")
