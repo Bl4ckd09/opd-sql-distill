@@ -99,6 +99,7 @@ def _evaluate_model(
     gpu_cost = round((total_s / 3600.0) * MODAL_RATES_PER_HR.get(gpu_type, 1.99), 4)
     return {
         "arm": arm,
+        "protocol": "family_v2",
         "model": model_name,
         "gpu": gpu_type,
         "elapsed_s": round(total_s, 1),
@@ -208,7 +209,7 @@ def run_opd(epochs: int = 2, max_steps: int = -1) -> dict:
         ]
     )
 
-    out_dir = "/checkpoints/opd_dora"
+    out_dir = "/checkpoints/family_v2/opd_dora"
     cfg = GKDConfig(
         output_dir=out_dir,
         per_device_train_batch_size=4,
@@ -264,7 +265,7 @@ def eval_opd_merged(prior_train_s: float = 1430.9) -> dict:
         STUDENT_ID, torch_dtype=torch.bfloat16, device_map="auto"
     )
     model.resize_token_embeddings(152064)
-    model = PeftModel.from_pretrained(model, "/checkpoints/opd_dora")
+    model = PeftModel.from_pretrained(model, "/checkpoints/family_v2/opd_dora")
     model = model.merge_and_unload()
     eval_tasks = get_tasks("eval")
     return _evaluate_model(
@@ -342,7 +343,7 @@ def run_grpo(
         task_type="CAUSAL_LM",
     )
 
-    out_dir = f"/checkpoints/{arm}"
+    out_dir = f"/checkpoints/family_v2/{arm}"
     cfg = GRPOConfig(
         output_dir=out_dir,
         per_device_train_batch_size=8,
@@ -361,9 +362,9 @@ def run_grpo(
         STUDENT_ID, torch_dtype=torch.bfloat16, device_map="auto"
     )
     if init_from_opd:
-        # Match the resized embedding table saved in /checkpoints/opd_dora, then merge OPD weights
+        # Match the resized embedding table saved in /checkpoints/family_v2/opd_dora, then merge OPD weights
         model.resize_token_embeddings(152064)
-        model = PeftModel.from_pretrained(model, "/checkpoints/opd_dora")
+        model = PeftModel.from_pretrained(model, "/checkpoints/family_v2/opd_dora")
         model = model.merge_and_unload()
     trainer = GRPOTrainer(
         model=model,
@@ -482,7 +483,7 @@ def run_3b_pipeline(stage: str = "baseline", max_steps: int = 80) -> dict:
                 for t in get_tasks("train")
             ]
         )
-        out_dir = "/checkpoints/opd_3b_dora"
+        out_dir = "/checkpoints/family_v2/opd_3b_dora"
         cfg = GKDConfig(
             output_dir=out_dir,
             per_device_train_batch_size=4,
@@ -515,7 +516,7 @@ def run_3b_pipeline(stage: str = "baseline", max_steps: int = 80) -> dict:
             STUDENT_3B_ID, torch_dtype=torch.bfloat16, device_map="auto"
         )
         base.resize_token_embeddings(152064)
-        merged_opd = PeftModel.from_pretrained(base, "/checkpoints/opd_3b_dora").merge_and_unload()
+        merged_opd = PeftModel.from_pretrained(base, "/checkpoints/family_v2/opd_3b_dora").merge_and_unload()
 
         train_tasks = get_tasks("train")
         task_by_q = {t.question: t for t in train_tasks}
@@ -537,7 +538,7 @@ def run_3b_pipeline(stage: str = "baseline", max_steps: int = 80) -> dict:
             use_dora=True,
             task_type="CAUSAL_LM",
         )
-        out_dir = "/checkpoints/opd_then_grpo_3b_dora"
+        out_dir = "/checkpoints/family_v2/opd_then_grpo_3b_dora"
         cfg = GRPOConfig(
             output_dir=out_dir,
             per_device_train_batch_size=8,
@@ -577,8 +578,8 @@ def run_3b_pipeline(stage: str = "baseline", max_steps: int = 80) -> dict:
 
 @app.local_entrypoint()
 def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
-    out_dir = Path("results")
-    out_dir.mkdir(exist_ok=True)
+    out_dir = Path("results/family_v2")
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     if mode == "smoke":
         res = run_smoke.remote(limit=limit)
@@ -626,7 +627,7 @@ def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
     elif mode == "eval_ood_existing":
         specs = [
             ("baseline_student", STUDENT_ID, None, False),
-            ("opd_dora", STUDENT_ID, "/checkpoints/opd_dora", True),
+            ("opd_dora", STUDENT_ID, "/checkpoints/family_v2/opd_dora", True),
             ("baseline_teacher", TEACHER_ID, None, False),
         ]
         for arm, base_m, adir, resized in specs:

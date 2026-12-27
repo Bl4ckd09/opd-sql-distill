@@ -1,5 +1,7 @@
 # Results: Enterprise SQL + JSON Tool-Calling Distillation & RLVR
 
+> Historical scores use a row split that shared query templates across training and evaluation. The current split holds out SQL families, compares numeric values without rounding and counts SQL execution only on answerable tasks. Retrain and rerun all arms before comparing scores.
+
 Evaluated on 55 held-out synthetic SaaS tasks and 40 synthetic healthcare tasks with a different schema. Training used 165 synthetic SaaS tasks. Runs used Modal H100s, and all adapter-trained models were merged before evaluation. Total GPU spend was $9.59.
 
 ## Summary (1.5B vs 3B vs 14B Teacher)
@@ -57,5 +59,5 @@ PYTHONPATH=src modal run modal_app.py --mode eval_ood_existing
 PYTHONPATH=src modal run modal_app.py --mode baseline_3b
 PYTHONPATH=src modal run modal_app.py --mode opd_3b
 PYTHONPATH=src modal run modal_app.py --mode opd_grpo_3b --max-steps 80
-PYTHONPATH=src uv run --locked python -m opd_sql.report results/
+PYTHONPATH=src uv run --locked python -m opd_sql.report results/family_v2/
 ```

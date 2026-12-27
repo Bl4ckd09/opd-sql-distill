@@ -1,5 +1,7 @@
 # opd-sql-distill
 
+> Historical scores use a row split that shared query templates across training and evaluation. The current split holds out SQL families, compares numeric values without rounding and counts SQL execution only on answerable tasks. Retrain and rerun all arms before comparing scores.
+
 This benchmark compares 1.5B and 3B Qwen students against a 14B teacher on SQL and JSON tool-calling. The [results](RESULTS.md) report exact-match accuracy and latency on synthetic tasks. No frontier API was evaluated.
 
 The training runs compare reverse-KL on-policy distillation (OPD) with verifiable-reward GRPO using LoRA and DoRA. The Never Give Up (NGU) sampler is tested separately. The `grpo_dora_ngu` run increases the rollout group size and logs all-wrong groups. It does not resample prompts during training.
