@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
 from dataclasses import dataclass
@@ -61,11 +62,83 @@ def _normalize_cell(v: Any) -> Any:
     return str(v).strip()
 
 
-def _normalize_rows(rows: list[tuple[Any, ...]], order_sensitive: bool) -> list[tuple[Any, ...]]:
-    norm = [tuple(_normalize_cell(c) for c in r) for r in rows]
-    if not order_sensitive:
-        norm.sort(key=lambda r: tuple("" if c is None else str(c) for c in r))
-    return norm
+def _max_round_n(sql: str | None) -> int | None:
+    """Largest literal N in ROUND(..., N); None if no such call."""
+    if not sql:
+        return None
+    found: list[int] = []
+    for m in re.finditer(r"\bROUND\s*\(", sql, flags=re.IGNORECASE):
+        i, depth, start = m.end(), 1, m.end()
+        while i < len(sql) and depth:
+            if sql[i] == "(":
+                depth += 1
+            elif sql[i] == ")":
+                depth -= 1
+            i += 1
+        if depth:
+            continue
+        inner, depth, comma = sql[start : i - 1], 0, -1
+        for j, ch in enumerate(inner):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            elif ch == "," and depth == 0:
+                comma = j
+        if comma < 0:
+            continue
+        n_str = inner[comma + 1 :].strip()
+        if re.fullmatch(r"-?\d+", n_str):
+            found.append(int(n_str))
+    return max(found) if found else None
+
+
+def _cells_equal(pred: Any, ref: Any, round_n: int | None) -> bool:
+    if pred is None or ref is None:
+        return pred is None and ref is None
+    pred_num = isinstance(pred, (int, float))
+    ref_num = isinstance(ref, (int, float))
+    if pred_num and ref_num:
+        if isinstance(pred, int) and isinstance(ref, int):
+            return pred == ref
+        if math.isclose(pred, ref, rel_tol=1e-9, abs_tol=1e-9):
+            return True
+        if isinstance(ref, float) and round_n is not None:
+            return abs(pred - ref) <= 0.5 * 10**-round_n + 1e-9
+        return False
+    if pred_num or ref_num:
+        return False
+    return pred == ref
+
+
+def _rows_equal(pred: tuple[Any, ...], ref: tuple[Any, ...], round_n: int | None) -> bool:
+    return len(pred) == len(ref) and all(
+        _cells_equal(p, r, round_n) for p, r in zip(pred, ref)
+    )
+
+
+def _results_match(
+    pred_rows: list[tuple[Any, ...]],
+    ref_rows: list[tuple[Any, ...]],
+    order_sensitive: bool,
+    reference_sql: str | None,
+) -> bool:
+    if len(pred_rows) != len(ref_rows):
+        return False
+    pred = [tuple(_normalize_cell(c) for c in r) for r in pred_rows]
+    ref = [tuple(_normalize_cell(c) for c in r) for r in ref_rows]
+    round_n = _max_round_n(reference_sql)
+    if order_sensitive:
+        return all(_rows_equal(p, r, round_n) for p, r in zip(pred, ref))
+    used = [False] * len(pred)
+    for rrow in ref:
+        for j, prow in enumerate(pred):
+            if not used[j] and _rows_equal(prow, rrow, round_n):
+                used[j] = True
+                break
+        else:
+            return False
+    return True
 
 
 def _is_safe_select(sql: str) -> bool:
@@ -115,10 +188,7 @@ def verify_completion(conn: sqlite3.Connection, task: Task, completion: str) -> 
     assert task.reference_sql is not None
     ref_rows = conn.execute(task.reference_sql).fetchall()
 
-    pred_norm = _normalize_rows(pred_rows, task.order_sensitive)
-    ref_norm = _normalize_rows(ref_rows, task.order_sensitive)
-
-    if pred_norm == ref_norm:
+    if _results_match(pred_rows, ref_rows, task.order_sensitive, task.reference_sql):
         return VerifyResult(1.0, True, True, True, True, tool)
 
     # Partial credit if same row count or non-empty valid execution
