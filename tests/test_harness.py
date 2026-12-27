@@ -150,6 +150,107 @@ def test_precision_and_refusal_accounting():
     assert result.exact_match and not result.sql_executed
 
 
+def _score(conn, ref_sql, pred_sql, order_sensitive=False):
+    from opd_sql.dataset import Task
+
+    task = Task("t", "eval", "aggregate", "q", "run_sql", ref_sql, order_sensitive)
+    return verify_completion(conn, task, json.dumps({"tool": "run_sql", "sql": pred_sql}))
+
+
+def test_unrounded_avg_matches_round_2_reference():
+    conn = build_database()
+    r = _score(conn, "SELECT ROUND(60.97872340425532, 2)", "SELECT 60.97872340425532")
+    assert r.exact_match and r.reward == 1.0
+
+
+def test_round_2_off_by_0_01_fails():
+    conn = build_database()
+    r = _score(conn, "SELECT ROUND(1.23, 2)", "SELECT 1.24")
+    assert r.sql_executed and not r.exact_match
+
+
+def test_float_noise_1e_10_passes_without_round():
+    conn = build_database()
+    r = _score(conn, "SELECT 1.0", "SELECT 1.0 + 1e-10")
+    assert r.exact_match and r.reward == 1.0
+
+
+def test_0_001_diff_without_round_fails():
+    conn = build_database()
+    r = _score(conn, "SELECT 1.0", "SELECT 1.001")
+    assert r.sql_executed and not r.exact_match
+
+
+def test_unordered_rows_match_when_sort_order_differs():
+    conn = build_database()
+    # String-sort of rounded refs is 1.1 then 1.09; unrounded preds sort 1.094 then 1.096.
+    r = _score(
+        conn,
+        "SELECT ROUND(x, 2) FROM (SELECT 1.096 AS x UNION ALL SELECT 1.094)",
+        "SELECT x FROM (SELECT 1.096 AS x UNION ALL SELECT 1.094)",
+    )
+    assert r.exact_match and r.reward == 1.0
+
+
+def test_duplicate_rows_are_counted_as_multiset():
+    conn = build_database()
+    same = _score(
+        conn,
+        "SELECT x FROM (SELECT 1 AS x UNION ALL SELECT 1)",
+        "SELECT x FROM (SELECT 1 AS x UNION ALL SELECT 1)",
+    )
+    collapsed = _score(
+        conn,
+        "SELECT x FROM (SELECT 1 AS x UNION ALL SELECT 1)",
+        "SELECT x FROM (SELECT 1 AS x UNION ALL SELECT 2)",
+    )
+    assert same.exact_match and same.reward == 1.0
+    assert collapsed.sql_executed and not collapsed.exact_match
+
+
+def test_unordered_1500_identical_rows_match_without_recursion():
+    conn = build_database()
+    identical = (
+        "WITH RECURSIVE seq(n) AS ("
+        "SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 1500"
+        ") SELECT 1 FROM seq"
+    )
+    mismatch = (
+        "WITH RECURSIVE seq(n) AS ("
+        "SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 1500"
+        ") SELECT CASE WHEN n = 1500 THEN 2 ELSE 1 END FROM seq"
+    )
+    same = _score(conn, identical, identical)
+    diff = _score(conn, identical, mismatch)
+    assert same.exact_match and same.reward == 1.0
+    assert diff.sql_executed and not diff.exact_match
+
+
+def test_order_sensitive_wrong_order_fails():
+    conn = build_database()
+    r = _score(
+        conn,
+        "SELECT x FROM (SELECT 1 AS x UNION ALL SELECT 2)",
+        "SELECT x FROM (SELECT 2 AS x UNION ALL SELECT 1)",
+        order_sensitive=True,
+    )
+    assert r.sql_executed and not r.exact_match
+
+
+def test_nested_paren_round_4():
+    conn = build_database()
+    ref = (
+        "SELECT ROUND(SUM(CASE WHEN a = 'b' THEN 1 ELSE 0 END) * 1.0 / COUNT(*), 4) "
+        "FROM (SELECT 'b' AS a UNION ALL SELECT 'c' UNION ALL SELECT 'b')"
+    )
+    pred = (
+        "SELECT SUM(CASE WHEN a = 'b' THEN 1 ELSE 0 END) * 1.0 / COUNT(*) "
+        "FROM (SELECT 'b' AS a UNION ALL SELECT 'c' UNION ALL SELECT 'b')"
+    )
+    r = _score(conn, ref, pred)
+    assert r.exact_match and r.reward == 1.0
+
+
 def test_execution_rate_excludes_refusals(tmp_path):
     from opd_sql.report import summarize_arm
     path = tmp_path / "arm.json"
