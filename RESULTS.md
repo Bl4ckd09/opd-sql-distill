@@ -40,11 +40,27 @@ We sampled the 3B OPD model 16 times on each of the 165 training tasks, with the
 
 GRPO learns only when answers in a group earn different rewards. For groups of four, these samples predict that 71% give no signal. The GRPO run logged 73%. In 59% of groups every answer is right, and in 12% every answer is wrong with the same reward.
 
-The NGU sampler retries groups where every answer is wrong. Those are 17% of groups, and most come from the 23 tasks with no correct answer in 16 tries. At most about 4% of groups are all wrong on a task the model can sometimes solve. For this model and task set, skipping tasks it already solves should help more than connecting the sampler. That has not been tested yet.
+The NGU sampler retries groups where every answer is wrong. Those are 17% of groups, and most come from the 23 tasks with no correct answer in 16 tries. At most about 4% of groups are all wrong on a task the model can sometimes solve. For this model and task set, skipping tasks it already solves should help more than connecting the sampler. The next section tests that.
 
 At least two of the always-wrong tasks may fail on a detail that the question does not state, such as returning an extra ID column.
 
 The saved samples are in `results/diagnostics/opd_3b_rollout_difficulty.json`. The run cost $0.76. An earlier attempt failed while returning its results and was repeated.
+
+### Training GRPO only on tasks it sometimes gets right
+
+Both arms start from the same 3B OPD model and train for 80 steps. One uses all 165 training tasks. The other uses only the 62 "sometimes right" tasks. Each ran with seeds 42, 43 and 44.
+
+| Correct answers by seed | SaaS (55) | Mean | Healthcare (40) | Groups with no signal |
+|---|---:|---:|---:|---:|
+| 3B OPD, before GRPO | 34 | 34 | 33 | n/a |
+| GRPO on all 165 tasks | 36, 36, 34 | 35.3 | 33, 33, 33 | 73% |
+| GRPO on 62 selected tasks | 38, 37, 37 | 37.3 | 33, 33, 33 | 52% |
+
+The rule was committed before the runs. The selected tasks had to score at least 2 answers higher on SaaS on average and no more than 1 lower on healthcare. They scored exactly 2.0 higher, so they met the rule with no margin. All three selected-task runs beat all three full-set runs.
+
+This is a small gain from three seeds on 55 questions. It still leaves the student about 15 answers behind the 14B teacher, and it did not change the healthcare score. The selected set drops both the always-right and always-wrong tasks, so the test does not show which removal helped.
+
+The six runs cost $8.79. Their answers and training logs are in `results/grpo_focus/`.
 
 ## First version (shared query templates)
 
@@ -108,5 +124,6 @@ PYTHONPATH=src modal run modal_app.py --mode baseline_3b
 PYTHONPATH=src modal run modal_app.py --mode opd_3b
 PYTHONPATH=src modal run modal_app.py --mode opd_grpo_3b --max-steps 80
 PYTHONPATH=src modal run modal_app.py --mode rollout_difficulty
+PYTHONPATH=src modal run modal_app.py --mode grpo_focus
 PYTHONPATH=src uv run --locked python -m opd_sql.report results/family_v2/
 ```
