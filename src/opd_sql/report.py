@@ -17,7 +17,8 @@ def summarize_arm(path: Path) -> dict:
     n = len(rows)
     exact = sum(1 for r in rows if r["exact_match"])
     json_ok = sum(1 for r in rows if r["json_valid"])
-    sql_ok = sum(1 for r in rows if r["sql_executed"])
+    sql_rows = [r for r in rows if r["tier"] != "unanswerable"]
+    sql_ok = sum(1 for r in sql_rows if r["sql_executed"])
     latencies = sorted(r["latency_ms"] for r in rows)
     p50 = latencies[n // 2] if n else 0.0
     p95 = latencies[min(n - 1, int(n * 0.95))] if n else 0.0
@@ -35,7 +36,7 @@ def summarize_arm(path: Path) -> dict:
         "n": n,
         "exact_pct": round(100.0 * exact / n, 1) if n else 0.0,
         "json_pct": round(100.0 * json_ok / n, 1) if n else 0.0,
-        "sql_exec_pct": round(100.0 * sql_ok / n, 1) if n else 0.0,
+        "sql_exec_pct": round(100.0 * sql_ok / len(sql_rows), 1) if sql_rows else 0.0,
         "p50_ms": round(p50, 1),
         "p95_ms": round(p95, 1),
         "by_tier": by_tier,
@@ -78,5 +79,5 @@ def render_markdown(results_dir: Path) -> str:
 
 
 if __name__ == "__main__":
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("results")
+    target = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("results/family_v2")
     print(render_markdown(target))

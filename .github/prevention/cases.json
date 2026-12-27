@@ -34,42 +34,7 @@
       "shared_templates": []
     },
     "advisory": [],
-    "debt": {
-      "fourth_decimal": [
-        true,
-        true
-      ],
-      "refusal": [
-        true,
-        true
-      ],
-      "shared_templates": [
-        "1a5fe96fa52a297106f22e0b7a67d95b98cc7c95d939fa8438be91cae961d787",
-        "304289b5c73e7fa65db9cf8b183f019e0c050dd4c8db1d7b6929639021e5b434",
-        "3e2dd6766700e0229f8eae5ae820ac36e09633ad76aa26b2a6da6e023c3166f9",
-        "452115d5b806821c7b9785eb4a6a222586f378cf153093c1a41a751dbc6adc69",
-        "45d14a1a9507017a827685ae897bd4b19f910672f94c866888019a8b3e7f80e1",
-        "45dae20cbc98e0337afba9e8da7a8cc1b5d9c7685e60c146708903161b21f6b1",
-        "50f2452c5d3e66a7b8aa9f6af8ddbfc0149c23a552faf20c93e333fb250bdefd",
-        "52457810268730728c19024d7a173e4349efb57bc721aed69c3f7e0ebbaa458d",
-        "5401338ceb44e4c4208e9097ec40767a375c850b6c53b26aaa5fdf3b1aad3c79",
-        "5602afdc2bf2fc050a448508fef4d8982681f455fa92fe6943902dd1fc4186c5",
-        "5bfb542ee7a0ae65eefb1dea4fd3cc8219b67d0e8a9d3824e1b499127d1dd789",
-        "6a30eeca56d04271f1c8c9e4e3b38bddf5a858bffc5726026e8ad2c81e087ff6",
-        "711f2eb8ef4f1193712766caf2652964cf96b457723d03e45bbc8ac5a08f0395",
-        "77d423f00f1d37618f2f708b660a09d5cb77e15b16da00aec42514fd092aa523",
-        "78ea122abdd9d9114de535f245c2939c32ee0f1cd852847bc7c0ca6cf6569b1b",
-        "956e33e69258e6cf3fc65d354016fa59709409d033643fa0322399ccb5eac448",
-        "9bfdd4a0a5f94ceeb4bfdd6d9998bea9ca91c4abd0252978987893dd7135c593",
-        "a187231d6b7cc3d0f078536934cd810fdbe824816fb84d44bcd914122e208b0c",
-        "a9e5a8d594a9f3b4fbec2827b2e9f41d2de09c1072a9b3a20a048b60725f76c3",
-        "ac6dbb65b288636c7b4a51744c0b12f0915a4caa6577e02f7a5819491c8863e3",
-        "ade5bbb0aaa5cf2e79205e06e192a4c301e67679a122f5e69c2eea6ceb96c5d3",
-        "c15638a71f8ae8bda5ffff47dbac92a04e21d0c2026da386f98beb2a67badb93",
-        "cc83e61a8745005d3df819392afe8396032d4d026ec9d140b89e8b175d13ef18",
-        "ded82e64a8c9cd8dc08761766f31b3dbe92f98dfd4d22b74896f41116a32de5c"
-      ]
-    },
+    "debt": {},
     "control": "matching",
     "rejected": [
       false,

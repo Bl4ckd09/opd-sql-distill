@@ -55,7 +55,7 @@ def _normalize_cell(v: Any) -> Any:
     if isinstance(v, bool):
         return int(v)
     if isinstance(v, (int, float)):
-        return round(float(v), 2)
+        return v
     if v is None:
         return None
     return str(v).strip()
@@ -93,7 +93,7 @@ def verify_completion(conn: sqlite3.Connection, task: Task, completion: str) -> 
     # Unanswerable tasks
     if task.expected_tool == "unanswerable":
         if tool == "unanswerable" and isinstance(obj.get("reason"), str) and obj["reason"].strip():
-            return VerifyResult(1.0, True, True, True, True, "unanswerable")
+            return VerifyResult(1.0, True, True, True, False, "unanswerable")
         return VerifyResult(0.1, False, True, False, False, tool, "should_be_unanswerable")
 
     # Answerable tasks

@@ -123,3 +123,37 @@ def test_ood_healthcare_schema_and_all_40_tasks():
         res = verify_completion(conn, task, task.reference_completion())
         assert res.exact_match, f"{task.task_id} failed: {res}"
         assert res.reward == 1.0
+
+
+def test_holdout_and_train_have_disjoint_sql_families():
+    import re
+    def shape(sql):
+        return re.sub(r"'(?:''|[^'])*'|\b\d+(?:\.\d+)?\b", "?", sql.lower())
+
+    train, holdout = get_tasks("train"), get_tasks("eval")
+    assert {shape(t.reference_sql) for t in train if t.reference_sql}.isdisjoint(
+        shape(t.reference_sql) for t in holdout if t.reference_sql
+    )
+    assert {t.question.casefold() for t in train}.isdisjoint(t.question.casefold() for t in holdout)
+    assert {t.tier for t in train} == {t.tier for t in holdout}
+
+
+def test_precision_and_refusal_accounting():
+    from opd_sql.dataset import Task
+    conn = build_database()
+    for actual, expected in [("20.0001", "20"), ("9007199254740993", "9007199254740992")]:
+        task = Task("t", "eval", "filter", "value", "run_sql", "SELECT " + expected)
+        result = verify_completion(conn, task, json.dumps({"tool": "run_sql", "sql": "SELECT " + actual}))
+        assert result.sql_executed and not result.exact_match
+    refusal = next(t for t in ALL_TASKS if t.expected_tool == "unanswerable")
+    result = verify_completion(conn, refusal, refusal.reference_completion())
+    assert result.exact_match and not result.sql_executed
+
+
+def test_execution_rate_excludes_refusals(tmp_path):
+    from opd_sql.report import summarize_arm
+    path = tmp_path / "arm.json"
+    rows = [dict(tier=tier, exact_match=True, json_valid=True, latency_ms=1,
+                 sql_executed=tier == "filter") for tier in ("filter", "unanswerable")]
+    path.write_text(json.dumps({"results": rows}))
+    assert summarize_arm(path)["sql_exec_pct"] == 100

@@ -1,5 +1,7 @@
 # opd-sql-distill
 
+> Historical scores use a row split that shared query templates across training and evaluation. The current split holds out SQL families, compares numeric values without rounding and counts SQL execution only on answerable tasks. Retrain and rerun all arms before comparing scores.
+
 Can a distilled 1.5B-1.7B model replace a 14B teacher or frontier API on enterprise SQL + JSON tool-calling?
 
 Built from Obsidian vault research notes:
@@ -32,5 +34,5 @@ modal run modal_app.py --mode grpo_lora
 modal run modal_app.py --mode grpo_dora_ngu
 
 # 5. Print FDE comparison report
-uv run python -m opd_sql.report results/
+uv run python -m opd_sql.report results/family_v2/
 ```

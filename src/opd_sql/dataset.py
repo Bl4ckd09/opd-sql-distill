@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import random
-from dataclasses import asdict, dataclass
+import re
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from opd_sql.db import SYSTEM_PROMPT
@@ -580,31 +581,28 @@ def _generate_all_tasks() -> list[Task]:
     for q in unanswerable_qs:
         add("unanswerable", q, None, expected_tool="unanswerable")
 
-    # Stratified deterministic split: ~25% eval per tier
-    rng = random.Random(2026)
-    by_tier: dict[str, list[Task]] = {}
-    for t in tasks:
-        by_tier.setdefault(t.tier, []).append(t)
+    # Keep all literal variants of a query together. Refusals have no SQL.
+    groups: dict[str, list[Task]] = {}
+    for task in tasks:
+        text = " ".join((task.reference_sql or task.question).casefold().split())
+        shape = re.sub(r"'(?:''|[^'])*'|\b\d+(?:\.\d+)?\b", "?", text)
+        groups.setdefault(shape, []).append(task)
 
-    final_tasks: list[Task] = []
-    for tier, group in sorted(by_tier.items()):
-        rng.shuffle(group)
-        n_eval = max(4, round(len(group) * 0.25))
-        for i, t in enumerate(group):
-            split = "eval" if i < n_eval else "train"
-            final_tasks.append(
-                Task(
-                    task_id=t.task_id,
-                    split=split,
-                    tier=t.tier,
-                    question=t.question,
-                    expected_tool=t.expected_tool,
-                    reference_sql=t.reference_sql,
-                    order_sensitive=t.order_sensitive,
-                )
-            )
-    final_tasks.sort(key=lambda x: x.task_id)
-    return final_tasks
+    # Subset sum picks the nearest attainable quarter without splitting a family.
+    rng = random.Random(2026)
+    holdout: set[str] = set()
+    for tier in sorted({task.tier for task in tasks}):
+        families = [key for key, rows in groups.items() if rows[0].tier == tier]
+        rng.shuffle(families)
+        target = round(sum(len(groups[key]) for key in families) / 4)
+        choices: dict[int, tuple[str, ...]] = {0: ()}
+        for key in families:
+            for count, keys in list(choices.items()):
+                choices.setdefault(count + len(groups[key]), (*keys, key))
+        best = min(choices, key=lambda count: abs(count - target))
+        for key in choices[best]:
+            holdout.update(task.task_id for task in groups[key])
+    return [replace(t, split="eval" if t.task_id in holdout else "train") for t in tasks]
 
 
 ALL_TASKS = _generate_all_tasks()
