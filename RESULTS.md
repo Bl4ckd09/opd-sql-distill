@@ -28,6 +28,24 @@ Updated 27 December 2026. In the first version, 36 of the 55 evaluation tasks sh
 
 These results use one seed. The 1.5B training arms have not been rerun on this split. Latency is left out because it varied by about 2x between containers for the same model size. The baseline and OPD runs were first saved with the old scorer. Their stored scores were recomputed from the saved answers, and each file records the scorer commit and how many rows changed. GRPO trained with the fixed scorer as its reward. These runs cost $4.65.
 
+### Why GRPO had little to learn from
+
+We sampled the 3B OPD model 16 times on each of the 165 training tasks, with the same sampling settings as GRPO.
+
+| Training tasks | Count |
+|---|---:|
+| Always right | 80 |
+| Sometimes right | 62 |
+| Always wrong | 23 |
+
+GRPO learns only when answers in a group earn different rewards. For groups of four, these samples predict that 71% give no signal. The GRPO run logged 73%. In 59% of groups every answer is right, and in 12% every answer is wrong with the same reward.
+
+The NGU sampler retries groups where every answer is wrong. Those are 17% of groups, and most come from the 23 tasks with no correct answer in 16 tries. At most about 4% of groups are all wrong on a task the model can sometimes solve. For this model and task set, skipping tasks it already solves should help more than connecting the sampler. That has not been tested yet.
+
+At least two of the always-wrong tasks may fail on a detail that the question does not state, such as returning an extra ID column.
+
+The saved samples are in `results/diagnostics/opd_3b_rollout_difficulty.json`. The run cost $0.76. An earlier attempt failed while returning its results and was repeated.
+
 ## First version (shared query templates)
 
 These scores are kept for the record. They use the old split and scorer, so do not compare them with the table above.
@@ -89,5 +107,6 @@ PYTHONPATH=src modal run modal_app.py --mode eval_ood_existing
 PYTHONPATH=src modal run modal_app.py --mode baseline_3b
 PYTHONPATH=src modal run modal_app.py --mode opd_3b
 PYTHONPATH=src modal run modal_app.py --mode opd_grpo_3b --max-steps 80
+PYTHONPATH=src modal run modal_app.py --mode rollout_difficulty
 PYTHONPATH=src uv run --locked python -m opd_sql.report results/family_v2/
 ```
