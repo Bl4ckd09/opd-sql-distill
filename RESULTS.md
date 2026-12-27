@@ -12,6 +12,8 @@ Updated 27 December 2026. In the first version, 36 of the 55 evaluation tasks sh
 | `opd_then_grpo_3b_dora` (3B OPD, then GRPO) | 65.5% (36/55) | 82.5% (33/40) | $1.26 |
 | `baseline_teacher` (14B) | 94.5% (52/55) | not rerun | $0.15 |
 
+The scorer accepts an object inside prose or a code fence when it grades the answer. Strict JSON validity requires the entire response to be one JSON object. The 1.5B baseline returned 16 standalone objects in 55 responses (29.1%). The scorer recovered another 32 (58.2%). The original files retain their historical flags. The report recalculates both rates from the saved text.
+
 1. OPD raised the 3B student from 24 to 34 correct answers out of 55. It fixed 12 and broke 2.
 2. GRPO added 2 correct answers and lost none. That is too small a change to separate from chance with one seed. In the logged steps, on average 73% of its rollout groups had identical rewards, so they gave no training signal.
 3. The gap to the teacher is larger than first reported: 16 answers after OPD and GRPO, compared with 6 in the first version.
@@ -70,10 +72,12 @@ Evaluated on 55 held-out synthetic SaaS tasks and 40 synthetic healthcare tasks 
 
 ### Summary (1.5B vs 3B vs 14B Teacher)
 
-| Arm (all merged) | In-Domain (55 SaaS) | OOD (40 Healthcare) | JSON % (ID) | p50 ms (ID) | GPU $ |
+The original JSON column included recovered objects. The 1.5B baseline returned 20 standalone objects out of 55 and GRPO LoRA returned 26. The scorer recovered another 23 and 24 respectively. The correction leaves the recorded task scores unchanged.
+
+| Arm (all merged) | In-Domain (55 SaaS) | OOD (40 Healthcare) | Strict JSON % (ID) | p50 ms (ID) | GPU $ |
 |---|---:|---:|---:|---:|---:|
-| `baseline_student` (1.5B) | 45.5% (25/55) | 42.5% (17/40) | 78.2% | 813 | $0.06 |
-| `grpo_lora` (1.5B LoRA, G=4) | 50.9% (28/55) | — | 90.9% | 751 | $0.56 |
+| `baseline_student` (1.5B) | 45.5% (25/55) | 42.5% (17/40) | 36.4% | 813 | $0.06 |
+| `grpo_lora` (1.5B LoRA, G=4) | 50.9% (28/55) | — | 47.3% | 751 | $0.56 |
 | `grpo_dora` (1.5B DoRA, G=4) | 56.4% (31/55) | — | 98.2% | 601 | $0.93 |
 | `grpo_dora_ngu` (1.5B DoRA, G=8)* | 54.5% (30/55) | — | 100.0% | 645 | $0.97 |
 | `opd_dora` (1.5B OPD, 22 steps) | 60.0% (33/55) | 55.0% (22/40) | 100.0% | 604 | $1.75 |
