@@ -59,5 +59,23 @@
     "debt": {},
     "control": "report_reparsed",
     "rejected": false
+  },
+  {
+    "probe": "multi_db.py",
+    "files": [
+      "src/opd_sql/dataset.py",
+      "src/opd_sql/db.py",
+      "src/opd_sql/verifier.py",
+      "src/opd_sql/ood_db.py",
+      "src/opd_sql/multi_db.py"
+    ],
+    "expected": {
+      "evaluation_rejects_filter": true,
+      "training_rejects_filter": true
+    },
+    "advisory": [],
+    "debt": {},
+    "control": "evaluation_rejects_filter",
+    "rejected": false
   }
 ]

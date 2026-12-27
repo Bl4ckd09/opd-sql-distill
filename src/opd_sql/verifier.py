@@ -27,6 +27,7 @@ class VerifyResult:
     predicted_tool: str | None
     error: str | None = None
     json_recovered: bool = False
+    failed_seed: int | None = None
 
 
 @dataclass(frozen=True)
