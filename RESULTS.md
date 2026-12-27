@@ -1,10 +1,40 @@
 # Results: Enterprise SQL + JSON Tool-Calling Distillation & RLVR
 
-> Historical scores use a row split that shared query templates across training and evaluation. The current split holds out SQL families, compares decimals to the precision of the reference query and counts SQL execution only on answerable tasks. Retrain and rerun all arms before comparing scores.
+## Results on held-out SQL families
 
-Evaluated on 55 held-out synthetic SaaS tasks and 40 synthetic healthcare tasks with a different schema. Training used 165 synthetic SaaS tasks. Runs used Modal H100s, and all adapter-trained models were merged before evaluation. Total GPU spend was $9.59.
+Updated 27 December 2026. In the first version, 36 of the 55 evaluation tasks shared a query template with training. The scorer also rejected some correct unrounded numbers. The current split keeps each SQL family entirely in training or evaluation. The 3B arms were retrained on it, and every saved answer below was scored with the fixed scorer.
 
-## Summary (1.5B vs 3B vs 14B Teacher)
+| Arm | SaaS (55 held-out tasks) | Healthcare (40 tasks, different schema) | GPU $ |
+|---|---:|---:|---:|
+| `baseline_student` (1.5B) | 56.4% (31/55) | not rerun | $0.11 |
+| `baseline_3b` (3B) | 43.6% (24/55) | 87.5% (35/40) | $0.08 |
+| `opd_3b_dora` (3B OPD, 22 steps) | 61.8% (34/55) | 82.5% (33/40) | $3.05 |
+| `opd_then_grpo_3b_dora` (3B OPD, then GRPO) | 65.5% (36/55) | 82.5% (33/40) | $1.26 |
+| `baseline_teacher` (14B) | 94.5% (52/55) | not rerun | $0.15 |
+
+1. OPD raised the 3B student from 24 to 34 correct answers out of 55. It fixed 12 and broke 2.
+2. GRPO added 2 correct answers and lost none. That is too small a change to separate from chance with one seed. In the logged steps, on average 73% of its rollout groups had identical rewards, so they gave no training signal.
+3. The gap to the teacher is larger than first reported: 16 answers after OPD and GRPO, compared with 6 in the first version.
+4. Neither step helped on the healthcare schema. The 3B student went from 35 to 33 correct after OPD and stayed there after GRPO.
+5. OPD made the 3B student worse at declining unanswerable questions, from 7 of 7 to 5 of 7.
+
+| Arm | filter (11) | aggregate (12) | join (14) | analytics (11) | unanswerable (7) |
+|---|---:|---:|---:|---:|---:|
+| `baseline_student` (1.5B) | 9 | 10 | 5 | 7 | 0 |
+| `baseline_3b` (3B) | 5 | 9 | 2 | 1 | 7 |
+| `opd_3b_dora` (3B) | 5 | 12 | 5 | 7 | 5 |
+| `opd_then_grpo_3b_dora` (3B) | 5 | 12 | 7 | 7 | 5 |
+| `baseline_teacher` (14B) | 10 | 12 | 13 | 11 | 6 |
+
+These results use one seed. The 1.5B training arms have not been rerun on this split. Latency is left out because it varied by about 2x between containers for the same model size. The baseline and OPD runs were first saved with the old scorer. Their stored scores were recomputed from the saved answers, and each file records the scorer commit and how many rows changed. GRPO trained with the fixed scorer as its reward. These runs cost $4.65.
+
+## First version (shared query templates)
+
+These scores are kept for the record. They use the old split and scorer, so do not compare them with the table above.
+
+Evaluated on 55 held-out synthetic SaaS tasks and 40 synthetic healthcare tasks with a different schema. Training used 165 synthetic SaaS tasks. Runs used Modal H100s, and all adapter-trained models were merged before evaluation. GPU spend for the first version was $9.59.
+
+### Summary (1.5B vs 3B vs 14B Teacher)
 
 | Arm (all merged) | In-Domain (55 SaaS) | OOD (40 Healthcare) | JSON % (ID) | p50 ms (ID) | GPU $ |
 |---|---:|---:|---:|---:|---:|
@@ -21,7 +51,7 @@ Evaluated on 55 held-out synthetic SaaS tasks and 40 synthetic healthcare tasks 
 
 \* `grpo_dora_ngu` doubled rollout group size (`G=8` vs `G=4`) and logged zero-gradient groups (`8/80`), rather than intercepting `GRPOTrainer`'s rollout loop for online Never Give Up resampling (`opd_sql.ngu` implements and unit-tests the resampling controller separately).
 
-## In-Domain Accuracy by Difficulty Tier (55 SaaS tasks)
+### In-Domain Accuracy by Difficulty Tier (55 SaaS tasks)
 
 | Arm | filter (11) | aggregate (12) | join (14) | analytics (11) | unanswerable (7) |
 |---|---:|---:|---:|---:|---:|
@@ -35,7 +65,7 @@ Evaluated on 55 held-out synthetic SaaS tasks and 40 synthetic healthcare tasks 
 | `opd_then_grpo_3b_dora` (3B) | **100%** | **100%** | **64%** | **55%** | **86%** |
 | `baseline_teacher` (14B) | 100% | 100% | 86% | 82% | 86% |
 
-## Key Findings & FDE Takeaways
+### Findings from the first version
 
 1. The 3B student went from 49.1% to 78.2% in-domain after 22 OPD steps. Adding GRPO improved one of 55 in-domain answers and lost one of 40 healthcare answers. These results are from one seed.
 2. On the healthcare schema, 1.5B OPD improved from 42.5% to 55.0%. The 3B student dropped from 87.5% to 80.0% after OPD despite improving in-domain.

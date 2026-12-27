@@ -1,10 +1,22 @@
 # opd-sql-distill
 
-> Historical scores use a row split that shared query templates across training and evaluation. The current split holds out SQL families, compares decimals to the precision of the reference query and counts SQL execution only on answerable tasks. Retrain and rerun all arms before comparing scores.
-
 This benchmark compares 1.5B and 3B Qwen students against a 14B teacher on SQL and JSON tool-calling. The [results](RESULTS.md) report exact-match accuracy and latency on synthetic tasks. No frontier API was evaluated.
 
 The training runs compare reverse-KL on-policy distillation (OPD) with verifiable-reward GRPO using LoRA and DoRA. The Never Give Up (NGU) sampler is tested separately. The `grpo_dora_ngu` run increases the rollout group size and logs all-wrong groups. It does not resample prompts during training.
+
+## Results on held-out SQL families
+
+Updated 27 December 2026. In the first version, 36 of the 55 evaluation tasks shared a query template with training. The scorer also rejected some correct unrounded numbers. The current split keeps each SQL family entirely in training or evaluation. The 3B arms were retrained on it, and every saved answer below was scored with the fixed scorer.
+
+| Arm | SaaS (55 held-out tasks) | Healthcare (40 tasks, different schema) | GPU $ |
+|---|---:|---:|---:|
+| `baseline_student` (1.5B) | 56.4% (31/55) | not rerun | $0.11 |
+| `baseline_3b` (3B) | 43.6% (24/55) | 87.5% (35/40) | $0.08 |
+| `opd_3b_dora` (3B OPD, 22 steps) | 61.8% (34/55) | 82.5% (33/40) | $3.05 |
+| `opd_then_grpo_3b_dora` (3B OPD, then GRPO) | 65.5% (36/55) | 82.5% (33/40) | $1.26 |
+| `baseline_teacher` (14B) | 94.5% (52/55) | not rerun | $0.15 |
+
+OPD fixed 12 answers and broke 2. GRPO added 2 more, which is too few to separate from chance with one seed. Neither step helped on the healthcare schema. [RESULTS.md](RESULTS.md) has the breakdown and the first version's scores.
 
 ## Arms
 
