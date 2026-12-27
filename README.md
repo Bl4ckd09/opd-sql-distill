@@ -2,37 +2,42 @@
 
 > Historical scores use a row split that shared query templates across training and evaluation. The current split holds out SQL families, compares numeric values without rounding and counts SQL execution only on answerable tasks. Retrain and rerun all arms before comparing scores.
 
-Can a distilled 1.5B-1.7B model replace a 14B teacher or frontier API on enterprise SQL + JSON tool-calling?
+This benchmark compares 1.5B and 3B Qwen students against a 14B teacher on SQL and JSON tool-calling. The [results](RESULTS.md) report exact-match accuracy and latency on synthetic tasks. No frontier API was evaluated.
 
-Built from Obsidian vault research notes:
-- On-policy distillation (OPD / reverse KL via TRL `GKDTrainer`, `lmbda=1.0`, `beta=1.0`)
-- PeRL finding: DoRA (`use_dora=True`) vs standard LoRA for RLVR
-- Never Give Up (NGU): resample all-wrong GRPO groups with probability `P=0.9` to recover non-zero gradient batches
+The training runs compare reverse-KL on-policy distillation (OPD) with verifiable-reward GRPO using LoRA and DoRA. The Never Give Up (NGU) sampler is tested separately. The `grpo_dora_ngu` run increases the rollout group size and logs all-wrong groups. It does not resample prompts during training.
 
 ## Arms
 
 1. `baseline`: Student zero-shot vs Teacher (accuracy, latency, $/1k queries)
 2. `opd`: On-policy distillation (Teacher -> Student, DoRA, reverse KL)
 3. `grpo_lora`: Verifiable-reward GRPO with standard LoRA
-4. `grpo_dora_ngu`: Verifiable-reward GRPO with DoRA + Never Give Up resampling
+4. `grpo_dora_ngu`: DoRA GRPO with a larger rollout group and zero-gradient group statistics
 
 ## Quickstart
 
+Install [uv](https://docs.astral.sh/uv/) and use Python 3.11 or newer. The local tests and report need no GPU. To run the training or GPU evaluations, install the [Modal CLI](https://modal.com/docs/guide), run `modal setup`, and use a workspace with L4 and H100 access. GPU runs incur charges.
+
 ```bash
 # 1. Local unit tests (DB, dataset, verifier, NGU sampler)
-uv run --extra dev pytest -v
+uv run --locked --extra dev pytest -q
 
-# 2. Modal smoke test (L4, ~2 min, ~$0.05)
-modal run modal_app.py --mode smoke
+# 2. Print the report from saved results
+PYTHONPATH=src uv run --locked python -m opd_sql.report results/
 
-# 3. Baseline student + teacher eval (H100)
-modal run modal_app.py --mode baseline
-
-# 4. Run OPD or GRPO arms (H100)
-modal run modal_app.py --mode opd
-modal run modal_app.py --mode grpo_lora
-modal run modal_app.py --mode grpo_dora_ngu
-
-# 5. Print FDE comparison report
-uv run python -m opd_sql.report results/family_v2/
+# 3. Optional GPU smoke test and baseline evaluation
+PYTHONPATH=src modal run modal_app.py --mode smoke
+PYTHONPATH=src modal run modal_app.py --mode baseline
 ```
+
+## Data and licenses
+
+The benchmark code is [MIT licensed](LICENSE). The SQLite fixtures are generated locally with fixed seeds. The benchmark has 165 synthetic SaaS training tasks, 55 held-out SaaS tasks, and 40 tasks on a separate synthetic healthcare schema. The healthcare fixture contains no patient records. The checked-in JSON results contain scores, timings, and model completions for these fixtures. No model weights or adapters are included.
+
+| Checkpoint | Upstream license |
+|---|---|
+| [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct) | Apache 2.0 |
+| [Qwen2.5-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct) | [Qwen Research License](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/aa8e72537993ba99e69dfaafa59ed015b17504d1/LICENSE). Research and evaluation only. Commercial use requires a separate license from Alibaba Cloud. |
+| [Qwen2.5-14B-Instruct](https://huggingface.co/Qwen/Qwen2.5-14B-Instruct) | Apache 2.0 |
+
+The project's MIT license does not cover the upstream checkpoints or change their terms.
+The GPU commands download the checkpoints from Hugging Face.
