@@ -88,6 +88,7 @@ def _evaluate_model(
                 "exact_match": vr.exact_match,
                 "reward": vr.reward,
                 "json_valid": vr.json_valid,
+                "json_recovered": vr.json_recovered,
                 "sql_safe": vr.sql_safe,
                 "sql_executed": vr.sql_executed,
                 "error": vr.error,

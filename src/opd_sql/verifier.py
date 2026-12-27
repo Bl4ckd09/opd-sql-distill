@@ -26,30 +26,44 @@ class VerifyResult:
     sql_executed: bool
     predicted_tool: str | None
     error: str | None = None
+    json_recovered: bool = False
+
+
+@dataclass(frozen=True)
+class ParsedObject:
+    obj: dict[str, Any] | None
+    recovered: bool = False
+
+    @property
+    def valid(self) -> bool:
+        return self.obj is not None and not self.recovered
+
+
+def _reject_constant(value: str) -> None:
+    raise ValueError(f"Invalid JSON constant {value}")
+
+
+def parse_completion(text: str) -> ParsedObject:
+    """Check the entire response before attempting recovery for task scoring."""
+    try:
+        value = json.loads(text, parse_constant=_reject_constant)
+    except (ValueError, RecursionError):
+        # Recover one object surrounded by Markdown fences or prose.
+        start, end = text.find("{"), text.rfind("}")
+        if start < 0 or end <= start:
+            return ParsedObject(None)
+        try:
+            obj = json.loads(text[start:end + 1], parse_constant=_reject_constant)
+        except (ValueError, RecursionError):
+            return ParsedObject(None)
+        return ParsedObject(obj, recovered=True)
+    # A well-formed array containing an object is still an array.
+    return ParsedObject(value if isinstance(value, dict) else None)
 
 
 def extract_json_object(text: str) -> dict[str, Any] | None:
-    """Parse a JSON object from raw model output (tolerating fenced code blocks)."""
-    s = text.strip()
-    if s.startswith("```"):
-        s = re.sub(r"^```(?:json)?\s*", "", s, flags=re.IGNORECASE)
-        s = re.sub(r"\s*```$", "", s)
-        s = s.strip()
-    try:
-        obj = json.loads(s)
-        return obj if isinstance(obj, dict) else None
-    except json.JSONDecodeError:
-        pass
-    # Fallback: locate first balanced {...}
-    start = s.find("{")
-    end = s.rfind("}")
-    if start != -1 and end > start:
-        try:
-            obj = json.loads(s[start : end + 1])
-            return obj if isinstance(obj, dict) else None
-        except json.JSONDecodeError:
-            return None
-    return None
+    """Return the object accepted for task scoring, including recovered objects."""
+    return parse_completion(text).obj
 
 
 def _normalize_cell(v: Any) -> Any:
@@ -155,41 +169,47 @@ def _is_safe_select(sql: str) -> bool:
 
 def verify_completion(conn: sqlite3.Connection, task: Task, completion: str) -> VerifyResult:
     """Score a model completion in [0.0, 1.0] against the deterministic SQLite ground truth."""
-    obj = extract_json_object(completion)
+    parsed = parse_completion(completion)
+    obj = parsed.obj
+
+    def result(reward: float, exact: bool, safe: bool, executed: bool,
+               tool: str | None, error: str | None = None) -> VerifyResult:
+        return VerifyResult(reward, exact, parsed.valid, safe, executed, tool, error, parsed.recovered)
+
     if obj is None:
-        return VerifyResult(0.0, False, False, False, False, None, "invalid_json")
+        return result(0.0, False, False, False, None, "invalid_json")
 
     tool = obj.get("tool")
     if tool not in ("run_sql", "unanswerable"):
-        return VerifyResult(0.1, False, False, False, False, str(tool), "invalid_tool")
+        return result(0.1, False, False, False, str(tool), "invalid_tool")
 
     # Unanswerable tasks
     if task.expected_tool == "unanswerable":
         if tool == "unanswerable" and isinstance(obj.get("reason"), str) and obj["reason"].strip():
-            return VerifyResult(1.0, True, True, True, False, "unanswerable")
-        return VerifyResult(0.1, False, True, False, False, tool, "should_be_unanswerable")
+            return result(1.0, True, True, False, "unanswerable")
+        return result(0.1, False, False, False, tool, "should_be_unanswerable")
 
     # Answerable tasks
     if tool != "run_sql":
-        return VerifyResult(0.1, False, True, False, False, tool, "false_unanswerable")
+        return result(0.1, False, False, False, tool, "false_unanswerable")
 
     sql = obj.get("sql")
     if not isinstance(sql, str) or not sql.strip():
-        return VerifyResult(0.2, False, True, False, False, tool, "missing_sql")
+        return result(0.2, False, False, False, tool, "missing_sql")
 
     if not _is_safe_select(sql):
-        return VerifyResult(0.2, False, True, False, False, tool, "unsafe_or_non_select_sql")
+        return result(0.2, False, False, False, tool, "unsafe_or_non_select_sql")
 
     try:
         pred_rows = conn.execute(sql).fetchall()
     except sqlite3.Error as exc:
-        return VerifyResult(0.3, False, True, True, False, tool, f"sql_error: {exc}")
+        return result(0.3, False, True, False, tool, f"sql_error: {exc}")
 
     assert task.reference_sql is not None
     ref_rows = conn.execute(task.reference_sql).fetchall()
 
     if _results_match(pred_rows, ref_rows, task.order_sensitive, task.reference_sql):
-        return VerifyResult(1.0, True, True, True, True, tool)
+        return result(1.0, True, True, True, tool)
 
     # Partial credit if same row count or non-empty valid execution
-    return VerifyResult(0.4, False, True, True, True, tool, "result_mismatch")
+    return result(0.4, False, True, True, tool, "result_mismatch")

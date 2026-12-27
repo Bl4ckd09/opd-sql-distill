@@ -40,5 +40,24 @@
       false,
       true
     ]
+  },
+  {
+    "probe": "json_reporting.py",
+    "files": [
+      "src/opd_sql/dataset.py",
+      "src/opd_sql/db.py",
+      "src/opd_sql/verifier.py",
+      "src/opd_sql/report.py"
+    ],
+    "expected": {
+      "strict_flags": true,
+      "recovery_flags": true,
+      "scoring_preserved": true,
+      "report_reparsed": true
+    },
+    "advisory": [],
+    "debt": {},
+    "control": "report_reparsed",
+    "rejected": false
   }
 ]

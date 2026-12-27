@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+from opd_sql.verifier import parse_completion
+
 # Reference pricing assumptions for FDE API-replacement ROI
 FRONTIER_API_USD_PER_1K_QUERIES = 6.50  # ~600 in + 150 out tokens on frontier API
 SELF_HOSTED_4B_USD_PER_1K_QUERIES = 0.18  # 1x L40S serving ~25 req/s
@@ -16,7 +18,12 @@ def summarize_arm(path: Path) -> dict:
     rows = data["results"]
     n = len(rows)
     exact = sum(1 for r in rows if r["exact_match"])
-    json_ok = sum(1 for r in rows if r["json_valid"])
+    # Historical flags included recoveries. Never infer format from the score.
+    json_pct = recovered_pct = None
+    if rows and all(isinstance(row.get("completion"), str) for row in rows):
+        parsed = [parse_completion(row["completion"]) for row in rows]
+        json_pct = round(100 * sum(item.valid for item in parsed) / n, 1)
+        recovered_pct = round(100 * sum(item.recovered for item in parsed) / n, 1)
     sql_rows = [r for r in rows if r["tier"] != "unanswerable"]
     sql_ok = sum(1 for r in sql_rows if r["sql_executed"])
     latencies = sorted(r["latency_ms"] for r in rows)
@@ -35,13 +42,18 @@ def summarize_arm(path: Path) -> dict:
         "model": data.get("model", ""),
         "n": n,
         "exact_pct": round(100.0 * exact / n, 1) if n else 0.0,
-        "json_pct": round(100.0 * json_ok / n, 1) if n else 0.0,
+        "json_pct": json_pct,
+        "json_recovered_pct": recovered_pct,
         "sql_exec_pct": round(100.0 * sql_ok / len(sql_rows), 1) if sql_rows else 0.0,
         "p50_ms": round(p50, 1),
         "p95_ms": round(p95, 1),
         "by_tier": by_tier,
         "gpu_cost_usd": data.get("gpu_cost_usd", 0.0),
     }
+
+
+def _percentage(value: float | None) -> str:
+    return "N/A" if value is None else f"{value:.1f}%"
 
 
 def render_markdown(results_dir: Path) -> str:
@@ -51,12 +63,13 @@ def render_markdown(results_dir: Path) -> str:
 
     summaries = [summarize_arm(f) for f in files]
     lines = [
-        "| Arm | Exact % | JSON % | SQL Exec % | p50 ms | p95 ms | GPU $ |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        "| Arm | Exact % | Strict JSON % | Recovered only % | SQL Exec % | p50 ms | p95 ms | GPU $ |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for s in summaries:
         lines.append(
-            f"| {s['arm']} | {s['exact_pct']:.1f}% | {s['json_pct']:.1f}% | "
+            f"| {s['arm']} | {s['exact_pct']:.1f}% | {_percentage(s['json_pct'])} | "
+            f"{_percentage(s['json_recovered_pct'])} | "
             f"{s['sql_exec_pct']:.1f}% | {s['p50_ms']:.0f} | {s['p95_ms']:.0f} | ${s['gpu_cost_usd']:.2f} |"
         )
     lines.append("")
