@@ -6,6 +6,7 @@ Usage:
     modal run modal_app.py --mode opd
     modal run modal_app.py --mode grpo_lora
     modal run modal_app.py --mode grpo_dora_ngu
+    modal run modal_app.py --mode rollout_difficulty
 """
 
 from __future__ import annotations
@@ -576,6 +577,160 @@ def run_3b_pipeline(stage: str = "baseline", max_steps: int = 80) -> dict:
     return {"id": id_res, "ood": ood_res}
 
 
+def _generation_settings(cfg) -> dict:
+    return {
+        "temperature": getattr(cfg, "temperature", None),
+        "top_p": getattr(cfg, "top_p", None),
+        "top_k": getattr(cfg, "top_k", None),
+        "repetition_penalty": getattr(cfg, "repetition_penalty", None),
+        "max_new_tokens": getattr(cfg, "max_new_tokens", None),
+    }
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=1800,
+    volumes={"/root/.cache/huggingface": hf_cache, "/checkpoints": ckpt_vol},
+)
+def run_rollout_difficulty(samples: int = 16) -> dict:
+    """Sample GRPO-matched rollouts on the 165 train tasks with the merged 3B OPD model."""
+    import copy
+
+    import torch
+    import transformers
+    import trl
+    from datasets import Dataset
+    from peft import LoraConfig, PeftModel
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from trl import GRPOConfig, GRPOTrainer
+    from opd_sql.dataset import get_tasks
+    from opd_sql.db import build_database
+    from opd_sql.verifier import verify_completion
+
+    t0 = time.perf_counter()
+    transformers.set_seed(42)
+    tokenizer = AutoTokenizer.from_pretrained(STUDENT_3B_ID)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    tokenizer.padding_side = "left"
+
+    base = AutoModelForCausalLM.from_pretrained(
+        STUDENT_3B_ID, torch_dtype=torch.bfloat16, device_map="auto"
+    )
+    base.resize_token_embeddings(152064)
+    merged_opd = PeftModel.from_pretrained(base, "/checkpoints/family_v2/opd_3b_dora").merge_and_unload()
+
+    train_tasks = get_tasks("train")
+    train_ds = Dataset.from_list([{"prompt": t.to_messages(), "question": t.question} for t in train_tasks])
+
+    def reward_fn(completions, **kwargs):
+        return [0.0] * len(completions)
+
+    peft_cfg = LoraConfig(
+        r=16,
+        lora_alpha=32,
+        lora_dropout=0.05,
+        target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+        use_dora=True,
+        task_type="CAUSAL_LM",
+    )
+    cfg = GRPOConfig(
+        output_dir="/tmp/opd_3b_rollout_difficulty",
+        per_device_train_batch_size=8,
+        gradient_accumulation_steps=2,
+        num_generations=4,
+        max_completion_length=192,
+        learning_rate=1e-5,
+        max_steps=1,
+        bf16=True,
+        logging_steps=5,
+        save_strategy="no",
+        report_to="none",
+    )
+    trainer = GRPOTrainer(
+        model=merged_opd,
+        reward_funcs=reward_fn,
+        args=cfg,
+        train_dataset=train_ds,
+        peft_config=peft_cfg,
+        processing_class=tokenizer,
+    )
+    if not hasattr(trainer, "generation_config"):
+        raise RuntimeError("GRPOTrainer has no generation_config; refusing to sample with a fallback")
+
+    gen_cfg = copy.copy(trainer.generation_config)
+    if getattr(gen_cfg, "num_return_sequences", 1) not in (None, 1):
+        gen_cfg.num_return_sequences = 1
+
+    trainer.model.eval()
+    conn = build_database()
+    rows = []
+    tasks_per_batch = 4
+    max_prompt_length = getattr(trainer, "max_prompt_length", None)
+    for start in range(0, len(train_tasks), tasks_per_batch):
+        chunk = train_tasks[start : start + tasks_per_batch]
+        prompts = []
+        owners = []
+        for task in chunk:
+            text = tokenizer.apply_chat_template(
+                task.to_messages(), tokenize=False, add_generation_prompt=True
+            )
+            prompts.extend([text] * samples)
+            owners.extend([task] * samples)
+        inputs = tokenizer(
+            prompts, return_tensors="pt", padding=True, padding_side="left", add_special_tokens=False
+        )
+        if max_prompt_length is not None and inputs["input_ids"].shape[1] > max_prompt_length:
+            inputs["input_ids"] = inputs["input_ids"][:, -max_prompt_length:]
+            inputs["attention_mask"] = inputs["attention_mask"][:, -max_prompt_length:]
+        device = trainer.model.device
+        inputs = {k: v.to(device) for k, v in inputs.items()}
+        with torch.no_grad():
+            out = trainer.model.generate(**inputs, generation_config=gen_cfg)
+        prompt_len = inputs["input_ids"].shape[1]
+        scored = {task.task_id: {"rewards": [], "exact": [], "completions": []} for task in chunk}
+        for i, task in enumerate(owners):
+            completion = tokenizer.decode(out[i][prompt_len:], skip_special_tokens=True)
+            vr = verify_completion(conn, task, completion)
+            bucket = scored[task.task_id]
+            bucket["rewards"].append(vr.reward)
+            bucket["exact"].append(vr.exact_match)
+            bucket["completions"].append(completion)
+        for task in chunk:
+            bucket = scored[task.task_id]
+            rows.append(
+                {
+                    "task_id": task.task_id,
+                    "tier": task.tier,
+                    "rewards": bucket["rewards"],
+                    "exact": bucket["exact"],
+                    "completions": bucket["completions"],
+                }
+            )
+
+    elapsed_s = time.perf_counter() - t0
+    hf_cache.commit()
+    gpu = "H100"
+    return json.loads(json.dumps({
+        "rows": rows,
+        "model": f"{STUDENT_3B_ID}+opd_3b_dora",
+        "gpu": gpu,
+        "elapsed_s": round(elapsed_s, 1),
+        "gpu_cost_usd": round((elapsed_s / 3600.0) * MODAL_RATES_PER_HR[gpu], 4),
+        "samples": samples,
+        "generation": {
+            "trainer": _generation_settings(trainer.generation_config),
+            "model": _generation_settings(trainer.model.generation_config),
+        },
+        "versions": {
+            "trl": str(trl.__version__),
+            "transformers": str(transformers.__version__),
+            "torch": str(torch.__version__),
+        },
+    }))
+
+
 @app.local_entrypoint()
 def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
     out_dir = Path("results/family_v2")
@@ -645,5 +800,14 @@ def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
             f"Saved {id_name}.json + {id_name}_ood.json | "
             f"cost=${out['id']['gpu_cost_usd'] + out['ood']['gpu_cost_usd']:.4f}"
         )
+    elif mode == "rollout_difficulty":
+        from opd_sql.difficulty import render, summarize
+
+        res = run_rollout_difficulty.remote()
+        diag_dir = Path("results/diagnostics")
+        diag_dir.mkdir(parents=True, exist_ok=True)
+        path = diag_dir / "opd_3b_rollout_difficulty.json"
+        path.write_text(json.dumps(res, indent=2))
+        print(render(summarize(res["rows"])))
     else:
         raise ValueError(f"Unknown mode: {mode}")
