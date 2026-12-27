@@ -54,55 +54,56 @@ def _evaluate_model(
     model_name: str,
     gpu_type: str,
     elapsed_train_s: float = 0.0,
-    db_fn=None,
+    suite="saas",
 ) -> dict:
     import torch
-    from opd_sql.db import build_database
-    from opd_sql.verifier import verify_completion
+    from opd_sql.multi_db import MultiDBVerifier
 
-    conn = (db_fn or build_database)()
     model.eval()
     results = []
     t0_eval = time.perf_counter()
 
-    for task in tasks:
-        prompt = tokenizer.apply_chat_template(
-            task.to_messages(), tokenize=False, add_generation_prompt=True
-        )
-        inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
-        t0 = time.perf_counter()
-        with torch.no_grad():
-            out = model.generate(
-                **inputs,
-                max_new_tokens=192,
-                do_sample=False,
-                pad_token_id=tokenizer.eos_token_id,
+    with MultiDBVerifier(suite) as verifier:
+        for task in tasks:
+            prompt = tokenizer.apply_chat_template(
+                task.to_messages(), tokenize=False, add_generation_prompt=True
             )
-        dt_ms = (time.perf_counter() - t0) * 1000.0
-        gen_ids = out[0][inputs["input_ids"].shape[1] :]
-        text = tokenizer.decode(gen_ids, skip_special_tokens=True)
-        vr = verify_completion(conn, task, text)
-        results.append(
-            {
-                "task_id": task.task_id,
-                "tier": task.tier,
-                "exact_match": vr.exact_match,
-                "reward": vr.reward,
-                "json_valid": vr.json_valid,
-                "json_recovered": vr.json_recovered,
-                "sql_safe": vr.sql_safe,
-                "sql_executed": vr.sql_executed,
-                "error": vr.error,
-                "latency_ms": round(dt_ms, 1),
-                "completion": text,
-            }
-        )
+            inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
+            t0 = time.perf_counter()
+            with torch.no_grad():
+                out = model.generate(
+                    **inputs,
+                    max_new_tokens=192,
+                    do_sample=False,
+                    pad_token_id=tokenizer.eos_token_id,
+                )
+            dt_ms = (time.perf_counter() - t0) * 1000.0
+            gen_ids = out[0][inputs["input_ids"].shape[1] :]
+            text = tokenizer.decode(gen_ids, skip_special_tokens=True)
+            vr = verifier.score(task, text)
+            results.append(
+                {
+                    "task_id": task.task_id,
+                    "tier": task.tier,
+                    "exact_match": vr.exact_match,
+                    "reward": vr.reward,
+                    "json_valid": vr.json_valid,
+                    "json_recovered": vr.json_recovered,
+                    "sql_safe": vr.sql_safe,
+                    "sql_executed": vr.sql_executed,
+                    "error": vr.error,
+                    "failed_seed": vr.failed_seed,
+                    "latency_ms": round(dt_ms, 1),
+                    "completion": text,
+                }
+            )
 
     total_s = elapsed_train_s + (time.perf_counter() - t0_eval)
     gpu_cost = round((total_s / 3600.0) * MODAL_RATES_PER_HR.get(gpu_type, 1.99), 4)
     return {
         "arm": arm,
         "protocol": "family_v2",
+        "verification": verifier.protocol,
         "model": model_name,
         "gpu": gpu_type,
         "elapsed_s": round(total_s, 1),
@@ -295,9 +296,8 @@ def run_grpo(
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from trl import GRPOConfig, GRPOTrainer
     from opd_sql.dataset import get_tasks
-    from opd_sql.db import build_database
     from opd_sql.ngu import NGUStats, is_all_wrong_group
-    from opd_sql.verifier import verify_completion
+    from opd_sql.multi_db import MultiDBVerifier
 
     t0 = time.perf_counter()
     if init_from_opd:
@@ -310,7 +310,7 @@ def run_grpo(
 
     train_tasks = get_tasks("train")
     task_by_q = {t.question: t for t in train_tasks}
-    conn = build_database()
+    verifier = MultiDBVerifier("train")
     ngu_stats = NGUStats()
     rng = random.Random(42)
 
@@ -328,7 +328,7 @@ def run_grpo(
         rewards = []
         for comp, q in zip(completions, question):
             text = comp[0]["content"] if isinstance(comp, list) else str(comp)
-            vr = verify_completion(conn, task_by_q[q], text)
+            vr = verifier.score(task_by_q[q], text)
             rewards.append(vr.reward)
         if use_ngu and is_all_wrong_group(rewards):
             ngu_stats.zero_grad_groups += 1
@@ -377,7 +377,8 @@ def run_grpo(
         peft_config=peft_cfg,
         processing_class=tokenizer,
     )
-    trainer.train()
+    with verifier:
+        trainer.train()
     trainer.save_model(out_dir)
     elapsed_train = time.perf_counter() - t0
     ckpt_vol.commit()
@@ -406,7 +407,7 @@ def run_ood_eval(arm: str, base_model: str, adapter_dir: str | None = None, resi
     import torch
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    from opd_sql.ood_db import OOD_TASKS, build_ood_database
+    from opd_sql.ood_db import OOD_TASKS
 
     tokenizer = AutoTokenizer.from_pretrained(base_model)
     if tokenizer.pad_token is None:
@@ -421,7 +422,7 @@ def run_ood_eval(arm: str, base_model: str, adapter_dir: str | None = None, resi
         model = model.merge_and_unload()
     hf_cache.commit()
     return _evaluate_model(
-        model, tokenizer, OOD_TASKS, f"{arm}_ood", base_model, "H100", db_fn=build_ood_database
+        model, tokenizer, OOD_TASKS, f"{arm}_ood", base_model, "H100", suite="health"
     )
 
 
@@ -451,9 +452,8 @@ def run_3b_pipeline(
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
     from trl import GRPOConfig, GRPOTrainer
     from opd_sql.dataset import get_tasks
-    from opd_sql.db import build_database
-    from opd_sql.ood_db import OOD_TASKS, build_ood_database
-    from opd_sql.verifier import verify_completion
+    from opd_sql.ood_db import OOD_TASKS
+    from opd_sql.multi_db import MultiDBVerifier
 
     try:
         from trl.experimental.gkd import GKDConfig, GKDTrainer
@@ -545,14 +545,14 @@ def run_3b_pipeline(
             wanted = set(task_ids)
             train_tasks = [t for t in train_tasks if t.task_id in wanted]
         task_by_q = {t.question: t for t in train_tasks}
-        conn = build_database()
+        verifier = MultiDBVerifier("train")
         train_ds = Dataset.from_list([{"prompt": t.to_messages(), "question": t.question} for t in train_tasks])
 
         def reward_fn(completions, question, **kwargs):
             rewards = []
             for comp, q in zip(completions, question):
                 text = comp[0]["content"] if isinstance(comp, list) else str(comp)
-                rewards.append(verify_completion(conn, task_by_q[q], text).reward)
+                rewards.append(verifier.score(task_by_q[q], text).reward)
             return rewards
 
         peft_cfg = LoraConfig(
@@ -588,7 +588,8 @@ def run_3b_pipeline(
             peft_config=peft_cfg,
             processing_class=tokenizer,
         )
-        trainer.train()
+        with verifier:
+            trainer.train()
         trainer.save_model(out_dir)
         elapsed_train = time.perf_counter() - t0
         ckpt_vol.commit()
@@ -599,7 +600,7 @@ def run_3b_pipeline(
     hf_cache.commit()
     id_res = _evaluate_model(eval_model, tokenizer, get_tasks("eval"), arm, STUDENT_3B_ID, "H100", elapsed_train)
     ood_res = _evaluate_model(
-        eval_model, tokenizer, OOD_TASKS, f"{arm}_ood", STUDENT_3B_ID, "H100", 0.0, db_fn=build_ood_database
+        eval_model, tokenizer, OOD_TASKS, f"{arm}_ood", STUDENT_3B_ID, "H100", 0.0, suite="health"
     )
     out = {"id": id_res, "ood": ood_res}
     if stage == "opd_grpo":
@@ -645,8 +646,7 @@ def run_rollout_difficulty(samples: int = 16) -> dict:
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from trl import GRPOConfig, GRPOTrainer
     from opd_sql.dataset import get_tasks
-    from opd_sql.db import build_database
-    from opd_sql.verifier import verify_completion
+    from opd_sql.multi_db import MultiDBVerifier
 
     t0 = time.perf_counter()
     transformers.set_seed(42)
@@ -704,50 +704,51 @@ def run_rollout_difficulty(samples: int = 16) -> dict:
         gen_cfg.num_return_sequences = 1
 
     trainer.model.eval()
-    conn = build_database()
+    verifier = MultiDBVerifier("train")
     rows = []
     tasks_per_batch = 4
     max_prompt_length = getattr(trainer, "max_prompt_length", None)
-    for start in range(0, len(train_tasks), tasks_per_batch):
-        chunk = train_tasks[start : start + tasks_per_batch]
-        prompts = []
-        owners = []
-        for task in chunk:
-            text = tokenizer.apply_chat_template(
-                task.to_messages(), tokenize=False, add_generation_prompt=True
+    with verifier:
+        for start in range(0, len(train_tasks), tasks_per_batch):
+            chunk = train_tasks[start : start + tasks_per_batch]
+            prompts = []
+            owners = []
+            for task in chunk:
+                text = tokenizer.apply_chat_template(
+                    task.to_messages(), tokenize=False, add_generation_prompt=True
+                )
+                prompts.extend([text] * samples)
+                owners.extend([task] * samples)
+            inputs = tokenizer(
+                prompts, return_tensors="pt", padding=True, padding_side="left", add_special_tokens=False
             )
-            prompts.extend([text] * samples)
-            owners.extend([task] * samples)
-        inputs = tokenizer(
-            prompts, return_tensors="pt", padding=True, padding_side="left", add_special_tokens=False
-        )
-        if max_prompt_length is not None and inputs["input_ids"].shape[1] > max_prompt_length:
-            inputs["input_ids"] = inputs["input_ids"][:, -max_prompt_length:]
-            inputs["attention_mask"] = inputs["attention_mask"][:, -max_prompt_length:]
-        device = trainer.model.device
-        inputs = {k: v.to(device) for k, v in inputs.items()}
-        with torch.no_grad():
-            out = trainer.model.generate(**inputs, generation_config=gen_cfg)
-        prompt_len = inputs["input_ids"].shape[1]
-        scored = {task.task_id: {"rewards": [], "exact": [], "completions": []} for task in chunk}
-        for i, task in enumerate(owners):
-            completion = tokenizer.decode(out[i][prompt_len:], skip_special_tokens=True)
-            vr = verify_completion(conn, task, completion)
-            bucket = scored[task.task_id]
-            bucket["rewards"].append(vr.reward)
-            bucket["exact"].append(vr.exact_match)
-            bucket["completions"].append(completion)
-        for task in chunk:
-            bucket = scored[task.task_id]
-            rows.append(
-                {
-                    "task_id": task.task_id,
-                    "tier": task.tier,
-                    "rewards": bucket["rewards"],
-                    "exact": bucket["exact"],
-                    "completions": bucket["completions"],
-                }
-            )
+            if max_prompt_length is not None and inputs["input_ids"].shape[1] > max_prompt_length:
+                inputs["input_ids"] = inputs["input_ids"][:, -max_prompt_length:]
+                inputs["attention_mask"] = inputs["attention_mask"][:, -max_prompt_length:]
+            device = trainer.model.device
+            inputs = {k: v.to(device) for k, v in inputs.items()}
+            with torch.no_grad():
+                out = trainer.model.generate(**inputs, generation_config=gen_cfg)
+            prompt_len = inputs["input_ids"].shape[1]
+            scored = {task.task_id: {"rewards": [], "exact": [], "completions": []} for task in chunk}
+            for i, task in enumerate(owners):
+                completion = tokenizer.decode(out[i][prompt_len:], skip_special_tokens=True)
+                vr = verifier.score(task, completion)
+                bucket = scored[task.task_id]
+                bucket["rewards"].append(vr.reward)
+                bucket["exact"].append(vr.exact_match)
+                bucket["completions"].append(completion)
+            for task in chunk:
+                bucket = scored[task.task_id]
+                rows.append(
+                    {
+                        "task_id": task.task_id,
+                        "tier": task.tier,
+                        "rewards": bucket["rewards"],
+                        "exact": bucket["exact"],
+                        "completions": bucket["completions"],
+                    }
+                )
 
     elapsed_s = time.perf_counter() - t0
     hf_cache.commit()
@@ -759,6 +760,7 @@ def run_rollout_difficulty(samples: int = 16) -> dict:
         "elapsed_s": round(elapsed_s, 1),
         "gpu_cost_usd": round((elapsed_s / 3600.0) * MODAL_RATES_PER_HR[gpu], 4),
         "samples": samples,
+        "verification": verifier.protocol,
         "generation": {
             "trainer": _generation_settings(trainer.generation_config),
             "model": _generation_settings(trainer.model.generation_config),
@@ -773,7 +775,7 @@ def run_rollout_difficulty(samples: int = 16) -> dict:
 
 @app.local_entrypoint()
 def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
-    out_dir = Path("results/family_v2")
+    out_dir = Path("results/all_seeds_v1/family_v2")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if mode == "smoke":
@@ -844,7 +846,7 @@ def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
         from opd_sql.difficulty import render, summarize
 
         res = run_rollout_difficulty.remote()
-        diag_dir = Path("results/diagnostics")
+        diag_dir = out_dir.parent / "diagnostics"
         diag_dir.mkdir(parents=True, exist_ok=True)
         path = diag_dir / "opd_3b_rollout_difficulty.json"
         path.write_text(json.dumps(res, indent=2))
@@ -852,9 +854,17 @@ def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
     elif mode == "grpo_focus":
         from opd_sql.difficulty import mixed_task_ids
 
-        diag = json.loads(Path("results/diagnostics/opd_3b_rollout_difficulty.json").read_text())
-        mixed = mixed_task_ids(diag["rows"])
-        focus_dir = Path("results/grpo_focus")
+        from opd_sql.multi_db import MultiDBVerifier
+        from opd_sql.rescore import replay_rollouts
+
+        diagnostic = Path("diagnostics/opd_3b_rollout_difficulty.json")
+        path = out_dir.parent / diagnostic
+        if not path.exists():
+            path = Path("results") / diagnostic
+        diag = json.loads(path.read_text())
+        with MultiDBVerifier("train") as verifier:
+            mixed = mixed_task_ids(replay_rollouts(diag, verifier))
+        focus_dir = out_dir.parent / "grpo_focus"
         focus_dir.mkdir(parents=True, exist_ok=True)
         jobs = []
         for arm, ids in (("grpo_all", None), ("grpo_focus", mixed)):

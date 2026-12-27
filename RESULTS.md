@@ -1,6 +1,26 @@
 # Results: Enterprise SQL + JSON Tool-Calling Distillation & RLVR
 
-## Results on held-out SQL families
+## Replay across databases
+
+The table compares saved answers on the held-out SaaS split. Each column counts correct responses out of 55. We kept the model outputs fixed and changed the synthetic data.
+
+| Model | Original database | All 51 databases |
+|---|---:|---:|
+| 1.5B baseline | 31 | 31 |
+| 3B baseline | 24 | 23 |
+| 3B OPD | 34 | 29 |
+| 3B OPD then GRPO | 36 | 31 |
+| 14B teacher | 52 | 51 |
+
+The 3B OPD model excluded accounts with zero errors when calculating monthly API error rates. That reduced the denominator whenever those accounts made calls. Five months happened to contain no such accounts in the original database. All five queries failed on other data. The baseline also lost one answer because it omitted the paid invoice filter.
+
+Across the three saved GRPO training seeds, the models trained on all tasks scored 31, 31 and 31. The models trained on selected tasks scored 33, 33 and 32. All six scored 33/40 on healthcare. These models used the original training rewards.
+
+The evaluation uses SaaS seeds 0 through 50 and healthcare seeds 0 through 49 plus 99. It checks the original seed first (42 or 99). A mismatch or SQL error ends the check. A passing query can still be wrong on inputs the generator never produces. Several tables, including hospitals, stay fixed across seeds.
+
+New GRPO runs use separate training seeds 100 through 107. Replaying 2,640 saved training samples changed the number of tasks with both correct and incorrect samples from 62 to 63. Future focused runs select tasks using those new scores. New outputs go under `results/all_seeds_v1/`. The saved JSON files below retain the original scores.
+
+## Historical results on one database per schema
 
 Updated 27 December 2026. In the first version, 36 of the 55 evaluation tasks shared a query template with training. The scorer also rejected some correct unrounded numbers. The current split keeps each SQL family entirely in training or evaluation. The 3B arms were retrained on it, and every saved answer below was scored with the fixed scorer.
 
@@ -113,6 +133,10 @@ The original JSON column included recovered objects. The 1.5B baseline returned 
 
 ## Reproduce
 
+Run `PYTHONPATH=src uv run --locked python -m opd_sql.rescore results scores.csv` to replay the saved answers locally. The command prints per-run counts and creates a CSV with each answer’s saved verdict, replay verdict, reward and first failing database seed where applicable. It refuses to overwrite an existing file.
+
+### Optional training and evaluation
+
 Follow the [setup instructions](README.md#quickstart) first. These commands run paid GPU jobs. Review the [model licenses](README.md#data-and-licenses) before running the 3B arms.
 
 ```bash
@@ -129,5 +153,5 @@ PYTHONPATH=src modal run modal_app.py --mode opd_3b
 PYTHONPATH=src modal run modal_app.py --mode opd_grpo_3b --max-steps 80
 PYTHONPATH=src modal run modal_app.py --mode rollout_difficulty
 PYTHONPATH=src modal run modal_app.py --mode grpo_focus
-PYTHONPATH=src uv run --locked python -m opd_sql.report results/family_v2/
+PYTHONPATH=src uv run --locked python -m opd_sql.report results/all_seeds_v1/family_v2/
 ```

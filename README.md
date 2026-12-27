@@ -6,17 +6,17 @@ The training runs compare reverse-KL on-policy distillation (OPD) with verifiabl
 
 ## Results on held-out SQL families
 
-Updated 27 December 2026. In the first version, 36 of the 55 evaluation tasks shared a query template with training. The scorer also rejected some correct unrounded numbers. The current split keeps each SQL family entirely in training or evaluation. The 3B arms were retrained on it, and every saved answer below was scored with the fixed scorer.
+We replayed each saved SQL answer on the original synthetic database and 50 more databases with the same schema. A query earns credit only if its result matches the reference on every database. We grade refusals once. The models did not generate new answers.
 
-| Arm | SaaS (55 held-out tasks) | Healthcare (40 tasks, different schema) | GPU $ |
-|---|---:|---:|---:|
-| `baseline_student` (1.5B) | 56.4% (31/55) | not rerun | $0.11 |
-| `baseline_3b` (3B) | 43.6% (24/55) | 87.5% (35/40) | $0.08 |
-| `opd_3b_dora` (3B OPD, 22 steps) | 61.8% (34/55) | 82.5% (33/40) | $3.05 |
-| `opd_then_grpo_3b_dora` (3B OPD, then GRPO) | 65.5% (36/55) | 82.5% (33/40) | $1.26 |
-| `baseline_teacher` (14B) | 94.5% (52/55) | not rerun | $0.15 |
+| Model | SaaS (55 tasks) | Healthcare (40 tasks) |
+|---|---:|---:|
+| 1.5B baseline | 31/55 | No saved run |
+| 3B baseline | 23/55 | 35/40 |
+| 3B OPD | 29/55 | 33/40 |
+| 3B OPD then GRPO | 31/55 | 33/40 |
+| 14B teacher | 51/55 | No saved run |
 
-OPD fixed 12 answers and broke 2. GRPO added 2 more, which is too few to separate from chance with one seed. Training GRPO only on tasks the model sometimes gets right averaged 37.3 of 55 over three seeds, compared with 35.3 on all tasks. Neither step helped on the healthcare schema. [RESULTS.md](RESULTS.md) has the breakdown and the first version's scores.
+OPD gained six correct answers on SaaS and lost two on healthcare. The [results](RESULTS.md) explain why the earlier evaluation gave credit for five incorrect error rates. The original split shared query templates with training. We report it separately.
 
 ## Arms
 
@@ -33,8 +33,8 @@ Install [uv](https://docs.astral.sh/uv/) and use Python 3.11 or newer. The local
 # 1. Local unit tests (DB, dataset, verifier, NGU sampler)
 uv run --locked --extra dev pytest -q
 
-# 2. Print the report from saved results
-PYTHONPATH=src uv run --locked python -m opd_sql.report results/
+# 2. Replay saved answers locally. Choose a fresh output filename for each run.
+PYTHONPATH=src uv run --locked python -m opd_sql.rescore results scores.csv
 
 # 3. Optional GPU smoke test and baseline evaluation
 PYTHONPATH=src modal run modal_app.py --mode smoke
