@@ -1,0 +1,3915 @@
+{
+  "arm": "opd_mix_then_grpo",
+  "init_checkpoint": "/checkpoints/multi_v1/opd_mix_bf16",
+  "max_steps": 60,
+  "seed": 42,
+  "filter_stats": {
+    "total": 532,
+    "always_right": 338,
+    "mixed": 140,
+    "always_wrong": 54,
+    "filter_s": 148.5
+  },
+  "grpo_stats": {
+    "total_groups": 60,
+    "zero_var_groups": 3
+  },
+  "gpu": "H100",
+  "train_s": 974.6,
+  "elapsed_s": 1079.5,
+  "gpu_cost_usd": 1.2864,
+  "versions": {
+    "trl": "1.16.0",
+    "transformers": "4.57.6",
+    "torch": "2.5.1+cu124"
+  },
+  "log_history": [
+    {
+      "loss": 0.016,
+      "grad_norm": 0.826454222202301,
+      "learning_rate": 4.666666666666667e-06,
+      "num_tokens": 35058.0,
+      "completions/mean_length": 58.125,
+      "completions/min_length": 38.8,
+      "completions/max_length": 96.8,
+      "completions/clipped_ratio": 0.0,
+      "completions/mean_terminated_length": 58.125,
+      "completions/min_terminated_length": 38.8,
+      "completions/max_terminated_length": 96.8,
+      "rewards/reward_fn/mean": 0.6300000071525573,
+      "rewards/reward_fn/std": 0.22595257610082625,
+      "reward": 0.6300000071525573,
+      "reward_std": 0.22595257610082625,
+      "frac_reward_zero_std": 0.0,
+      "kl": 0.00038827264797873794,
+      "entropy": 0.06534283123910427,
+      "clip_ratio/low_mean": 0.0,
+      "clip_ratio/high_mean": 0.0,
+      "clip_ratio/region_mean": 0.0,
+      "clip_ratio/low_min": 0.0,
+      "clip_ratio/high_max": 0.0,
+      "step_time": 15.273756916800016,
+      "epoch": 0.07142857142857142,
+      "step": 5
+    },
+    {
+      "loss": 0.0094,
+      "grad_norm": 1.3927732706069946,
+      "learning_rate": 4.25e-06,
+      "num_tokens": 70117.0,
+      "completions/mean_length": 54.3375,
+      "completions/min_length": 44.0,
+      "completions/max_length": 70.2,
+      "completions/clipped_ratio": 0.0,
+      "completions/mean_terminated_length": 54.3375,
+      "completions/min_terminated_length": 44.0,
+      "completions/max_terminated_length": 70.2,
+      "rewards/reward_fn/mean": 0.7562499880790711,
+      "rewards/reward_fn/std": 0.34914790391921996,
+      "reward": 0.7562499880790711,
+      "reward_std": 0.34914790391921996,
+      "frac_reward_zero_std": 0.0,
+      "kl": 0.00044174533541081474,
+      "entropy": 0.06517796479165554,
+      "clip_ratio/low_mean": 0.0,
+      "clip_ratio/high_mean": 0.0,
+      "clip_ratio/region_mean": 0.0,
+      "clip_ratio/low_min": 0.0,
+      "clip_ratio/high_max": 0.0,
+      "step_time": 11.258703879200022,
+      "epoch": 0.14285714285714285,
+      "step": 10
+    },
+    {
+      "loss": -0.006,
+      "grad_norm": 0.49971848726272583,
+      "learning_rate": 3.833333333333334e-06,
+      "num_tokens": 105355.0,
+      "completions/mean_length": 54.675,
+      "completions/min_length": 42.0,
+      "completions/max_length": 77.4,
+      "completions/clipped_ratio": 0.0,
+      "completions/mean_terminated_length": 54.675,
+      "completions/min_terminated_length": 42.0,
+      "completions/max_terminated_length": 77.4,
+      "rewards/reward_fn/mean": 0.6523749828338623,
+      "rewards/reward_fn/std": 0.2638845078647137,
+      "reward": 0.6523749828338623,
+      "reward_std": 0.2638845078647137,
+      "frac_reward_zero_std": 0.0,
+      "kl": 0.0006816977387643419,
+      "entropy": 0.06504755616188049,
+      "clip_ratio/low_mean": 0.0,
+      "clip_ratio/high_mean": 0.0,
+      "clip_ratio/region_mean": 0.0,
+      "clip_ratio/low_min": 0.0,
+      "clip_ratio/high_max": 0.0,
+      "step_time": 12.204518248600015,
+      "epoch": 0.21428571428571427,
+      "step": 15
+    },
+    {
+      "loss": 0.046,
+      "grad_norm": 0.5562834143638611,
+      "learning_rate": 3.416666666666667e-06,
+      "num_tokens": 140916.0,
+      "completions/mean_length": 63.8125,
+      "completions/min_length": 51.8,
+      "completions/max_length": 78.2,
+      "completions/clipped_ratio": 0.0,
+      "completions/mean_terminated_length": 63.8125,
+      "completions/min_terminated_length": 51.8,
+      "completions/max_terminated_length": 78.2,
+      "rewards/reward_fn/mean": 0.7637499809265137,
+      "rewards/reward_fn/std": 0.2416359543800354,
+      "reward": 0.7637499809265137,
+      "reward_std": 0.2416359543800354,
+      "frac_reward_zero_std": 0.3,
+      "kl": 0.00048046990341390485,
+      "entropy": 0.0661483008414507,
+      "clip_ratio/low_mean": 0.0,
+      "clip_ratio/high_mean": 0.0,
+      "clip_ratio/region_mean": 0.0,
+      "clip_ratio/low_min": 0.0,
+      "clip_ratio/high_max": 0.0,
+      "step_time": 12.279850927199993,
+      "epoch": 0.2857142857142857,
+      "step": 20
+    },
+    {
+      "loss": 0.0247,
+      "grad_norm": 0.9499748349189758,
+      "learning_rate": 3e-06,
+      "num_tokens": 177338.0,
+      "completions/mean_length": 67.575,
+      "completions/min_length": 45.0,
+      "completions/max_length": 94.8,
+      "completions/clipped_ratio": 0.0,
+      "completions/mean_terminated_length": 67.575,
+      "completions/min_terminated_length": 45.0,
+      "completions/max_terminated_length": 94.8,
+      "rewards/reward_fn/mean": 0.7454999923706055,
+      "rewards/reward_fn/std": 0.21282913088798522,
+      "reward": 0.7454999923706055,
+      "reward_std": 0.21282913088798522,
+      "frac_reward_zero_std": 0.4,
+      "kl": 0.0005742324457969517,
+      "entropy": 0.06524690575897693,
+      "clip_ratio/low_mean": 0.0,
+      "clip_ratio/high_mean": 0.0,
+      "clip_ratio/region_mean": 0.0,
+      "clip_ratio/low_min": 0.0,
+      "clip_ratio/high_max": 0.0,
+      "step_time": 14.269905774000005,
+      "epoch": 0.35714285714285715,
+      "step": 25
+    },
+    {
+      "loss": -0.0113,
+      "grad_norm": 0.5071858167648315,
+      "learning_rate": 2.5833333333333337e-06,
+      "num_tokens": 213720.0,
+      "completions/mean_length": 66.675,
+      "completions/min_length": 46.0,
+      "completions/max_length": 101.4,
+      "completions/clipped_ratio": 0.0,
+      "completions/mean_terminated_length": 66.675,
+      "completions/min_terminated_length": 46.0,
+      "completions/max_terminated_length": 101.4,
+      "rewards/reward_fn/mean": 0.7373749852180481,
+      "rewards/reward_fn/std": 0.27293701171875,
+      "reward": 0.7373749852180481,
+      "reward_std": 0.27293701171875,
+      "frac_reward_zero_std": 0.2,
+      "kl": 0.0009456871746806427,
+      "entropy": 0.05955727621912956,
+      "clip_ratio/low_mean": 0.0,
+      "clip_ratio/high_mean": 0.0,
+      "clip_ratio/region_mean": 0.0,
+      "clip_ratio/low_min": 0.0,
+      "clip_ratio/high_max": 0.0,
+      "step_time": 15.15246635120003,
+      "epoch": 0.42857142857142855,
+      "step": 30
+    },
+    {
+      "loss": 0.0296,
+      "grad_norm": 0.9200095534324646,
+      "learning_rate": 2.166666666666667e-06,
+      "num_tokens": 250145.0,
+      "completions/mean_length": 66.2125,
+      "completions/min_length": 47.0,
+      "completions/max_length": 91.8,
+      "completions/clipped_ratio": 0.0,
+      "completions/mean_terminated_length": 66.2125,
+      "completions/min_terminated_length": 47.0,
+      "completions/max_terminated_length": 91.8,
+      "rewards/reward_fn/mean": 0.626624995470047,
+      "rewards/reward_fn/std": 0.28958646655082704,
+      "reward": 0.626624995470047,
+      "reward_std": 0.28958646655082704,
+      "frac_reward_zero_std": 0.0,
+      "kl": 0.0005159718915820122,
+      "entropy": 0.08642680682241917,
+      "clip_ratio/low_mean": 0.0,
+      "clip_ratio/high_mean": 0.0,
+      "clip_ratio/region_mean": 0.0,
+      "clip_ratio/low_min": 0.0,
+      "clip_ratio/high_max": 0.0,
+      "step_time": 13.965994299999988,
+      "epoch": 0.5,
+      "step": 35
+    },
+    {
+      "loss": 0.0008,
+      "grad_norm": 0.5805878043174744,
+      "learning_rate": 1.75e-06,
+      "num_tokens": 285891.0,
+      "completions/mean_length": 61.025,
+      "completions/min_length": 45.4,
+      "completions/max_length": 80.8,
+      "completions/clipped_ratio": 0.0,
+      "completions/mean_terminated_length": 61.025,
+      "completions/min_terminated_length": 45.4,
+      "completions/max_terminated_length": 80.8,
+      "rewards/reward_fn/mean": 0.7360000014305115,
+      "rewards/reward_fn/std": 0.3073072493076324,
+      "reward": 0.7360000014305115,
+      "reward_std": 0.3073072493076324,
+      "frac_reward_zero_std": 0.0,
+      "kl": 0.0011898043390829115,
+      "entropy": 0.05750834904611111,
+      "clip_ratio/low_mean": 0.0,
+      "clip_ratio/high_mean": 0.0,
+      "clip_ratio/region_mean": 0.0,
+      "clip_ratio/low_min": 0.0,
+      "clip_ratio/high_max": 0.0,
+      "step_time": 12.717509761800011,
+      "epoch": 0.5714285714285714,
+      "step": 40
+    },
+    {
+      "loss": -0.045,
+      "grad_norm": 0.3800840675830841,
+      "learning_rate": 1.3333333333333334e-06,
+      "num_tokens": 322451.0,
+      "completions/mean_length": 70.4,
+      "completions/min_length": 56.2,
+      "completions/max_length": 94.4,
+      "completions/clipped_ratio": 0.0,
+      "completions/mean_terminated_length": 70.4,
+      "completions/min_terminated_length": 56.2,
+      "completions/max_terminated_length": 94.4,
+      "rewards/reward_fn/mean": 0.7097499966621399,
+      "rewards/reward_fn/std": 0.23592814803123474,
+      "reward": 0.7097499966621399,
+      "reward_std": 0.23592814803123474,
+      "frac_reward_zero_std": 0.5,
+      "kl": 0.0014988156442996114,
+      "entropy": 0.05582561008632183,
+      "clip_ratio/low_mean": 0.0,
+      "clip_ratio/high_mean": 0.0,
+      "clip_ratio/region_mean": 0.0,
+      "clip_ratio/low_min": 0.0,
+      "clip_ratio/high_max": 0.0,
+      "step_time": 14.201720979799962,
+      "epoch": 0.6428571428571429,
+      "step": 45
+    },
+    {
+      "loss": 0.0365,
+      "grad_norm": 0.47098180651664734,
+      "learning_rate": 9.166666666666666e-07,
+      "num_tokens": 357704.0,
+      "completions/mean_length": 55.7625,
+      "completions/min_length": 42.2,
+      "completions/max_length": 87.4,
+      "completions/clipped_ratio": 0.0,
+      "completions/mean_terminated_length": 55.7625,
+      "completions/min_terminated_length": 42.2,
+      "completions/max_terminated_length": 87.4,
+      "rewards/reward_fn/mean": 0.7756250143051148,
+      "rewards/reward_fn/std": 0.2600018739700317,
+      "reward": 0.7756250143051148,
+      "reward_std": 0.2600018739700317,
+      "frac_reward_zero_std": 0.3,
+      "kl": 0.0011887204018421471,
+      "entropy": 0.06133006103336811,
+      "clip_ratio/low_mean": 0.0,
+      "clip_ratio/high_mean": 0.0,
+      "clip_ratio/region_mean": 0.0,
+      "clip_ratio/low_min": 0.0,
+      "clip_ratio/high_max": 0.0,
+      "step_time": 13.254078846400034,
+      "epoch": 0.7142857142857143,
+      "step": 50
+    },
+    {
+      "loss": 0.0288,
+      "grad_norm": 1.5051591396331787,
+      "learning_rate": 5.000000000000001e-07,
+      "num_tokens": 393504.0,
+      "completions/mean_length": 54.7,
+      "completions/min_length": 40.0,
+      "completions/max_length": 76.8,
+      "completions/clipped_ratio": 0.0,
+      "completions/mean_terminated_length": 54.7,
+      "completions/min_terminated_length": 40.0,
+      "completions/max_terminated_length": 76.8,
+      "rewards/reward_fn/mean": 0.8202500104904175,
+      "rewards/reward_fn/std": 0.28901204466819763,
+      "reward": 0.8202500104904175,
+      "reward_std": 0.28901204466819763,
+      "frac_reward_zero_std": 0.1,
+      "kl": 0.001007742546062218,
+      "entropy": 0.08842965885996819,
+      "clip_ratio/low_mean": 0.0,
+      "clip_ratio/high_mean": 0.0,
+      "clip_ratio/region_mean": 0.0,
+      "clip_ratio/low_min": 0.0,
+      "clip_ratio/high_max": 0.0,
+      "step_time": 12.089928625199992,
+      "epoch": 0.7857142857142857,
+      "step": 55
+    },
+    {
+      "loss": 0.0363,
+      "grad_norm": 0.7999130487442017,
+      "learning_rate": 8.333333333333334e-08,
+      "num_tokens": 429052.0,
+      "completions/mean_length": 61.05,
+      "completions/min_length": 42.4,
+      "completions/max_length": 90.0,
+      "completions/clipped_ratio": 0.0,
+      "completions/mean_terminated_length": 61.05,
+      "completions/min_terminated_length": 42.4,
+      "completions/max_terminated_length": 90.0,
+      "rewards/reward_fn/mean": 0.7637499928474426,
+      "rewards/reward_fn/std": 0.31811258792877195,
+      "reward": 0.7637499928474426,
+      "reward_std": 0.31811258792877195,
+      "frac_reward_zero_std": 0.2,
+      "kl": 0.001146398828132078,
+      "entropy": 0.07419588789343834,
+      "clip_ratio/low_mean": 0.0,
+      "clip_ratio/high_mean": 0.0,
+      "clip_ratio/region_mean": 0.0,
+      "clip_ratio/low_min": 0.0,
+      "clip_ratio/high_max": 0.0,
+      "step_time": 13.591983209599949,
+      "epoch": 0.8571428571428571,
+      "step": 60
+    },
+    {
+      "train_runtime": 807.5134,
+      "train_samples_per_second": 1.189,
+      "train_steps_per_second": 0.074,
+      "total_flos": 0.0,
+      "train_loss": 0.013837390641371409,
+      "epoch": 0.8571428571428571,
+      "step": 60
+    }
+  ],
+  "saas": {
+    "suite": "saas",
+    "summary": {
+      "n_tasks": 55,
+      "n_families": 23,
+      "greedy_exact": 41,
+      "greedy_acc": 0.7455,
+      "greedy_family_macro": 0.6304,
+      "greedy_strict_json": 1.0,
+      "retry1_exact": 41,
+      "retry1_acc": 0.7455,
+      "retry1_family_macro": 0.6304,
+      "retry1_triggered": 0,
+      "retry1_fixed": 0,
+      "maj_vote_exact": 40,
+      "maj_vote_acc": 0.7273,
+      "maj_vote_family_macro": 0.6232,
+      "oracle_pass_k": 42,
+      "oracle_pass_k_acc": 0.7636,
+      "oracle_family_macro": 0.6739,
+      "by_tier": {
+        "filter": {
+          "n": 11,
+          "greedy": 8,
+          "retry1": 8,
+          "maj_vote": 8,
+          "oracle": 8
+        },
+        "aggregate": {
+          "n": 12,
+          "greedy": 12,
+          "retry1": 12,
+          "maj_vote": 12,
+          "oracle": 12
+        },
+        "join": {
+          "n": 14,
+          "greedy": 8,
+          "retry1": 8,
+          "maj_vote": 7,
+          "oracle": 8
+        },
+        "analytics": {
+          "n": 11,
+          "greedy": 7,
+          "retry1": 7,
+          "maj_vote": 7,
+          "oracle": 8
+        },
+        "unanswerable": {
+          "n": 7,
+          "greedy": 6,
+          "retry1": 6,
+          "maj_vote": 6,
+          "oracle": 6
+        }
+      }
+    },
+    "rows": [
+      {
+        "task_id": "sql_011",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(seats) AS total_seats FROM accounts WHERE industry = 'Fintech'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(seats) AS total_seats FROM accounts WHERE industry = 'Fintech'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_013",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(seats) AS total_seats FROM accounts WHERE industry = 'Healthcare'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(seats) AS total_seats FROM accounts WHERE industry = 'Healthcare'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_015",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.4,
+          "json_valid": true,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(seats) AS total_seats FROM accounts WHERE industry = 'Logistics' AND status = 'active'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(seats) AS total_seats FROM accounts WHERE industry = 'Logistics' AND status = 'active'\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_017",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.4,
+          "json_valid": true,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(seats) AS total_seats FROM accounts WHERE region = 'Retail'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(seats) AS total_seats FROM accounts WHERE region = 'Retail'\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_019",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.4,
+          "json_valid": true,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(seats) AS total_seats FROM accounts\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(seats) AS total_seats FROM accounts\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_021",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(seats) AS total_seats FROM accounts WHERE industry = 'Manufacturing'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(seats) AS total_seats FROM accounts WHERE industry = 'Manufacturing'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_027",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE priority = 'low' AND status = 'open'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE priority = 'low' AND status = 'open'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_028",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE priority = 'medium' AND status = 'open'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE priority = 'medium' AND status = 'open'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_029",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE status = 'open' AND priority = 'high'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE status = 'open' AND priority = 'high'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_030",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE priority = 'urgent' AND status = 'open'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE status = 'open' AND priority = 'urgent'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_043",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM accounts WHERE seats > 100\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM accounts WHERE seats > 100\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_046",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(amount_usd) AS total_paid_revenue FROM invoices WHERE billing_month = '2026-07' AND status = 'paid'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(amount_usd) AS total_paid_revenue FROM invoices WHERE billing_month = '2026-07' AND status = 'paid'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_049",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT AVG(active_users) FROM usage_events WHERE event_month = '2026-07'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT AVG(active_users) FROM usage_events WHERE event_month = '2026-07'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_050",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(amount_usd) AS total_paid_revenue FROM invoices WHERE billing_month = '2026-08' AND status = 'paid'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(amount_usd) AS total_paid_revenue FROM invoices WHERE billing_month = '2026-08' AND status = 'paid'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_053",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT AVG(active_users) FROM usage_events WHERE event_month = '2026-08'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT AVG(active_users) FROM usage_events WHERE event_month = '2026-08'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_054",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(amount_usd) AS total_paid_revenue FROM invoices WHERE billing_month = '2026-09' AND status = 'paid'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(amount_usd) AS total_revenue FROM invoices WHERE billing_month = '2026-09' AND status = 'paid'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_057",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT AVG(active_users) FROM usage_events WHERE event_month = '2026-09'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT AVG(active_users) FROM usage_events WHERE event_month = '2026-09'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_058",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(amount_usd) AS total_paid_revenue FROM invoices WHERE billing_month = '2026-10' AND status = 'paid'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(amount_usd) AS total_paid_revenue FROM invoices WHERE billing_month = '2026-10' AND status = 'paid'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_061",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT AVG(active_users) FROM usage_events WHERE event_month = '2026-10'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT AVG(active_users) FROM usage_events WHERE event_month = '2026-10'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_062",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(amount_usd) AS total_paid_revenue FROM invoices WHERE billing_month = '2026-11' AND status = 'paid'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(amount_usd) AS total_paid_revenue FROM invoices WHERE billing_month = '2026-11' AND status = 'paid'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_065",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT AVG(active_users) FROM usage_events WHERE event_month = '2026-11'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT AVG(active_users) FROM usage_events WHERE event_month = '2026-11'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_066",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(amount_usd) AS total_paid_revenue FROM invoices WHERE billing_month = '2026-12' AND status = 'paid'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(amount_usd) AS total_paid_revenue FROM invoices WHERE billing_month = '2026-12' AND status = 'paid'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_069",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT AVG(active_users) FROM usage_events WHERE event_month = '2026-12'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT AVG(active_users) FROM usage_events WHERE event_month = '2026-12'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_093",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE account_id IN (SELECT account_id FROM accounts WHERE plan_id = (SELECT plan_id FROM plans WHERE tier = 'starter')) AND status = 'open'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE account_id IN (SELECT account_id FROM accounts WHERE plan_id = (SELECT plan_id FROM plans WHERE tier = 'starter')) AND status = 'open'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_096",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE status = 'open' AND account_id IN (SELECT account_id FROM accounts WHERE plan_id IN (SELECT plan_id FROM plans WHERE tier = 'growth'))\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE status = 'open' AND account_id IN (SELECT account_id FROM accounts WHERE plan_id IN (SELECT plan_id FROM plans WHERE tier = 'growth'))\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_099",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE status = 'open' AND account_id IN (SELECT account_id FROM accounts WHERE plan_id IN (SELECT plan_id FROM plans WHERE tier = 'enterprise'))\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE status = 'open' AND account_id IN (SELECT account_id FROM accounts WHERE plan_id IN (SELECT plan_id FROM plans WHERE tier = 'enterprise'))\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_102",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE priority = 'urgent' AND account_id IN (SELECT account_id FROM accounts WHERE region = 'NA')\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE priority = 'urgent' AND account_id IN (SELECT account_id FROM accounts WHERE region = 'NA')\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_106",
+        "tier": "join",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.3,
+          "json_valid": true,
+          "error": "sql_error: no such column: region",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE priority = 'urgent' AND region = 'EMEA'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 0,
+          "exact_match": false,
+          "reward": 0.3,
+          "error": "sql_error: no such column: region",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE priority = 'urgent' AND region = 'EMEA'\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_110",
+        "tier": "join",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.3,
+          "json_valid": true,
+          "error": "sql_error: no such column: region",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE priority = 'urgent' AND region = 'APAC'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 0,
+          "exact_match": false,
+          "reward": 0.3,
+          "error": "sql_error: no such column: region",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM support_tickets WHERE priority = 'urgent' AND region = 'APAC'\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_114",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(error_count) AS total_error_count FROM usage_events WHERE event_month = '2026-11' AND account_id IN (SELECT account_id FROM accounts WHERE industry = 'Fintech')\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(error_count) AS total_error_count FROM usage_events JOIN accounts ON usage_events.account_id = accounts.account_id WHERE accounts.industry = 'Fintech' AND usage_events.event_month = '2026-11'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_117",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(error_count) AS total_error_count FROM usage_events JOIN accounts ON usage_events.account_id = accounts.account_id WHERE accounts.industry = 'Healthcare' AND usage_events.event_month = '2026-11'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(error_count) AS total_error_count FROM usage_events JOIN accounts ON usage_events.account_id = accounts.account_id WHERE accounts.industry = 'Healthcare' AND usage_events.event_month = '2026-11'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_120",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(error_count) AS total_error_count FROM usage_events JOIN accounts ON usage_events.account_id = accounts.account_id WHERE accounts.industry = 'Logistics' AND usage_events.event_month = '2026-11'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 7,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(error_count) AS total_error_count FROM usage_events WHERE event_month = '2026-11' AND account_id IN (SELECT account_id FROM accounts WHERE company_name = 'Logistics')\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_123",
+        "tier": "join",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.4,
+          "json_valid": true,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(error_count) AS total_error_count FROM usage_events JOIN accounts ON usage_events.account_id = accounts.account_id WHERE accounts.status = 'active' AND accounts.industry = 'Retail' AND usage_events.event_month = '2026-11'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 7,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(error_count) AS total_error_count FROM usage_events JOIN accounts ON usage_events.account_id = accounts.account_id WHERE accounts.status = 'active' AND accounts.region = 'Retail' AND event_month = '2026-11'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_126",
+        "tier": "join",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.4,
+          "json_valid": true,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(error_count) AS total_error_count FROM usage_events WHERE event_month = '2026-11'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(error_count) AS total_error_count FROM usage_events WHERE event_month = '2026-11'\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_129",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(error_count) AS total_error_count FROM usage_events JOIN accounts ON usage_events.account_id = accounts.account_id WHERE accounts.industry = 'Manufacturing' AND usage_events.event_month = '2026-11'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(error_count) AS total_error_count FROM usage_events JOIN accounts ON usage_events.account_id = accounts.account_id WHERE accounts.industry = 'Manufacturing' AND usage_events.event_month = '2026-11'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_140",
+        "tier": "join",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.3,
+          "json_valid": true,
+          "error": "sql_error: no such column: us.resolution_hours",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT p.tier, AVG(us.resolution_hours) AS avg_resolution_hours FROM plans p JOIN usage_events us ON p.plan_id = us.account_id JOIN support_tickets st ON us.account_id = st.account_id WHERE st.status = 'closed' GROUP BY p.tier\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 0,
+          "exact_match": false,
+          "reward": 0.3,
+          "error": "sql_error: no such column: us.resolution_hours",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT p.tier, AVG(us.resolution_hours) AS avg_resolution_hours FROM plans p JOIN usage_events us ON p.plan_id = us.account_id JOIN support_tickets st ON us.account_id = st.account_id WHERE st.status = 'closed' GROUP BY p.tier\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_146",
+        "tier": "join",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.4,
+          "json_valid": true,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT p.plan_name, SUM(u.api_calls) AS total_api_calls FROM plans p JOIN accounts a ON p.plan_id = a.plan_id JOIN invoices i ON a.account_id = i.account_id JOIN usage_events u ON a.account_id = u.account_id WHERE i.billing_month = '2026-12' GROUP BY p.plan_name\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 6,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT p.plan_name, SUM(u.api_calls) AS total_api_calls FROM plans p JOIN accounts a ON p.plan_id = a.plan_id JOIN invoices i ON a.account_id = i.account_id JOIN usage_events u ON a.account_id = u.account_id WHERE i.billing_month = '2026-12' GROUP BY p.plan_name\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_152",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.4,
+          "json_valid": true,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT ROUND(SUM(CASE WHEN T2.status = 'open' THEN 1 ELSE 0 END) * 100 / COUNT(*), 2) AS open_percentage FROM support_tickets AS T1 JOIN support_tickets AS T2 ON T1.ticket_id = T2.ticket_id\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT ROUND(100 * SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) / COUNT(*), 2) AS open_percentage FROM support_tickets\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_154",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT CAST(SUM(error_count) AS REAL) / SUM(api_calls) * 100.0 AS error_rate_percentage FROM usage_events WHERE event_month = '2026-07'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT CAST(SUM(T2.error_count) AS REAL) / SUM(T2.api_calls) * 100.0 AS error_rate FROM usage_events AS T1 JOIN usage_events AS T2 ON T1.event_month = T2.event_month AND T1.account_id = T2.account_id WHERE T1.event_month = '2026-07'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_155",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT CAST(SUM(error_count) AS REAL) / SUM(api_calls) * 100.0 AS error_rate_percentage FROM usage_events WHERE event_month = '2026-08'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 2,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT CAST(SUM(error_count) AS REAL) / SUM(api_calls) * 100.0 AS error_rate_percentage FROM usage_events WHERE event_month = '2026-08'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_156",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT CAST(SUM(error_count) AS REAL) / SUM(api_calls) * 100.0 AS error_rate_percentage FROM usage_events WHERE event_month = '2026-09'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT CAST(SUM(error_count) AS REAL) / SUM(api_calls) * 100.0 AS error_rate_percentage FROM usage_events WHERE event_month = '2026-09'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_157",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT CAST(SUM(error_count) AS REAL) / SUM(api_calls) * 100.0 AS error_rate_percentage FROM usage_events WHERE event_month = '2026-10'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT CAST(SUM(T.error_count) AS REAL) / SUM(T.api_calls) * 100.0 AS error_rate_percentage FROM (SELECT event_id, account_id, SUM(api_calls) AS api_calls, SUM(error_count) AS error_count, event_month FROM usage_events WHERE event_month = '2026-10' GROUP BY account_id, event_id) T\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_158",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT CAST(SUM(error_count) AS REAL) / SUM(api_calls) * 100.0 AS error_rate_percentage FROM usage_events WHERE event_month = '2026-11'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT CAST(SUM(error_count) AS REAL) / SUM(api_calls) * 100.0 AS error_rate_percentage FROM usage_events WHERE event_month = '2026-11'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_159",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT ROUND(100.0 * SUM(error_count) / SUM(api_calls), 4) AS error_rate_percentage FROM usage_events WHERE event_month = '2026-12'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 2,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT ROUND(100.0 * SUM(error_count) / SUM(api_calls), 4) AS error_rate_percentage FROM usage_events WHERE event_month = '2026-12'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          false,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_167",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM accounts AS a JOIN usage_events AS ue ON a.account_id = ue.account_id WHERE ue.event_month = '2026-12' AND a.status = 'active' AND ue.api_calls > (SELECT api_calls FROM usage_events WHERE event_month = '2026-07' AND account_id = a.account_id AND a.status = 'active')\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM accounts AS a JOIN usage_events AS ue ON a.account_id = ue.account_id WHERE a.status = 'active' AND ue.event_month = '2026-12' AND ue.api_calls > (SELECT api_calls FROM usage_events AS ue2 WHERE ue2.account_id = ue.account_id AND ue2.event_month = '2026-07')\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_172",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.4,
+          "json_valid": true,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT tier, CAST(COUNT(*) AS REAL) / SUM(CASE WHEN status = 'churned' THEN 1 ELSE 0 END) * 100 AS churn_rate FROM plans JOIN accounts ON plans.plan_id = accounts.plan_id GROUP BY tier ORDER BY churn_rate DESC LIMIT 1\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 6,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT t3.tier, ROUND(SUM(CASE WHEN t4.status = 'churned' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS churn_rate FROM plans AS t3 JOIN accounts AS t4 ON t3.plan_id = t4.plan_id GROUP BY t3.tier ORDER BY churn_rate DESC LIMIT 1\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_181",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.3,
+          "json_valid": true,
+          "error": "sql_error: no such column: a.monthly_price_usd",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM invoices AS i JOIN accounts AS a ON i.account_id = a.account_id WHERE i.amount_usd > a.monthly_price_usd\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 4,
+          "n_executable": 2,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT i.invoice_id, i.amount_usd, p.monthly_price_usd FROM invoices i JOIN plans p ON i.account_id = p.plan_id WHERE i.amount_usd > p.monthly_price_usd\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_191",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.4,
+          "json_valid": true,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT MIN(amount_usd) AS min_paid_amount, MAX(amount_usd) AS max_paid_amount FROM invoices WHERE billing_month = '2026-12'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_zero_nulls",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT MIN(amount_usd) AS min_amount, MAX(amount_usd) AS max_amount FROM invoices WHERE billing_month = '2026-12'\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_194",
+        "tier": "unanswerable",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No email address column exists in the provided schema\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No email address column exists in the given schema\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_198",
+        "tier": "unanswerable",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No column in the schema indicates whether a contract is multi-year or has auto-renewal enabled.\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No column in the provided schema indicates whether a contract has auto-renewal enabled.\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_199",
+        "tier": "unanswerable",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No phone number column exists in the provided schema\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No phone number column exists in the provided schema\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_203",
+        "tier": "unanswerable",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No Slack channel ID information exists in the provided schema.\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"There is no Slack channel ID information in the given schema.\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_207",
+        "tier": "unanswerable",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No column for sales territory manager exists in the provided schema\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No sales territory manager column exists in the provided schema\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "sql_211",
+        "tier": "unanswerable",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.1,
+          "json_valid": true,
+          "error": "should_be_unanswerable",
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT p.tier, (SUM(i.amount_usd) - SUM(u.error_count * i.amount_usd)) / SUM(i.amount_usd) AS gross_margin_percentage FROM plans p JOIN accounts a ON p.plan_id = a.plan_id JOIN invoices i ON a.account_id = i.account_id JOIN usage_events u ON a.account_id = u.account_id GROUP BY p.tier\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 3,
+          "n_executable": 5,
+          "exact_match": false,
+          "reward": 0.1,
+          "error": "should_be_unanswerable",
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT p.tier, ((SUM(i.amount_usd) - SUM(u.error_count)) / SUM(i.amount_usd)) * 100 AS gross_margin_percentage FROM plans p JOIN invoices i ON p.plan_id = i.account_id JOIN usage_events u ON i.account_id = u.account_id GROUP BY p.tier\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "sql_213",
+        "tier": "unanswerable",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No column exists for support engineers' names or IDs in the provided schema.\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No column or table in the schema indicates a support engineer's name or identifies which support engineers handled specific tickets.\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      }
+    ]
+  },
+  "health": {
+    "suite": "health",
+    "summary": {
+      "n_tasks": 40,
+      "n_families": 40,
+      "greedy_exact": 33,
+      "greedy_acc": 0.825,
+      "greedy_family_macro": 0.825,
+      "greedy_strict_json": 1.0,
+      "retry1_exact": 33,
+      "retry1_acc": 0.825,
+      "retry1_family_macro": 0.825,
+      "retry1_triggered": 0,
+      "retry1_fixed": 0,
+      "maj_vote_exact": 35,
+      "maj_vote_acc": 0.875,
+      "maj_vote_family_macro": 0.875,
+      "oracle_pass_k": 38,
+      "oracle_pass_k_acc": 0.95,
+      "oracle_family_macro": 0.95,
+      "by_tier": {
+        "filter": {
+          "n": 8,
+          "greedy": 8,
+          "retry1": 8,
+          "maj_vote": 8,
+          "oracle": 8
+        },
+        "aggregate": {
+          "n": 8,
+          "greedy": 8,
+          "retry1": 8,
+          "maj_vote": 8,
+          "oracle": 8
+        },
+        "join": {
+          "n": 10,
+          "greedy": 8,
+          "retry1": 8,
+          "maj_vote": 10,
+          "oracle": 10
+        },
+        "analytics": {
+          "n": 8,
+          "greedy": 4,
+          "retry1": 4,
+          "maj_vote": 4,
+          "oracle": 7
+        },
+        "unanswerable": {
+          "n": 6,
+          "greedy": 5,
+          "retry1": 5,
+          "maj_vote": 5,
+          "oracle": 5
+        }
+      }
+    },
+    "rows": [
+      {
+        "task_id": "ood_001",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM hospitals WHERE state = 'CA'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM hospitals WHERE state = 'CA'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_002",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT hospital_name FROM hospitals WHERE trauma_level = 1\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT hospital_name FROM hospitals WHERE trauma_level = 1\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_003",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM clinicians WHERE on_call = 1\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM clinicians WHERE on_call = 1\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_004",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM clinicians WHERE specialty = 'cardiology' AND years_exp > 10\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM clinicians WHERE specialty = 'cardiology' AND years_exp > 10\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_005",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM visits WHERE department = 'emergency' AND wait_minutes > 60\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM visits WHERE department = 'emergency' AND wait_minutes > 60\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_006",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM visits WHERE visit_date >= '2026-07-01' AND department = 'telehealth'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM visits WHERE department = 'telehealth' AND visit_date >= '2026-07-01'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_007",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM claims WHERE payer = 'Medicare' AND claim_status = 'denied'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) AS denied_claims_count FROM claims WHERE payer = 'Medicare' AND claim_status = 'denied'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_008",
+        "tier": "filter",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM visits WHERE department = 'inpatient' AND discharged = 0\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM visits WHERE department = 'inpatient' AND discharged = 0\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_009",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT state, SUM(bed_capacity) AS total_bed_capacity FROM hospitals GROUP BY state\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT state, SUM(bed_capacity) AS total_bed_capacity FROM hospitals GROUP BY state\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_010",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT specialty, COUNT(*) AS clinician_count FROM clinicians GROUP BY specialty\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT specialty, COUNT(*) AS clinician_count FROM clinicians GROUP BY specialty\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_011",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT department, AVG(wait_minutes) AS avg_wait_minutes FROM visits GROUP BY department\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT department, AVG(wait_minutes) as avg_wait_minutes FROM visits GROUP BY department\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_012",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT payer, SUM(billed_usd) AS total_billed_usd FROM claims GROUP BY payer\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT payer, SUM(billed_usd) AS total_billed_usd FROM claims GROUP BY payer\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          false,
+          true,
+          true,
+          false,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_013",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT claim_status, COUNT(*) AS claim_count FROM claims GROUP BY claim_status\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT claim_status, COUNT(*) AS claim_count FROM claims GROUP BY claim_status\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_014",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT MAX(years_exp) FROM clinicians WHERE specialty = 'oncology'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT MAX(years_exp) FROM clinicians WHERE specialty = 'oncology'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_015",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT payer, SUM(approved_usd) AS total FROM claims GROUP BY payer ORDER BY total DESC LIMIT 1\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT payer, SUM(approved_usd) AS total FROM claims GROUP BY payer ORDER BY total DESC LIMIT 1\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_016",
+        "tier": "aggregate",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT payer, AVG(approved_usd) AS avg_approved_usd FROM claims WHERE claim_status = 'approved' GROUP BY payer\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT payer, AVG(approved_usd) AS avg_approved_usd FROM claims WHERE claim_status = 'approved' GROUP BY payer\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_017",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(DISTINCT clinician_id) FROM clinicians WHERE hospital_id IN (SELECT hospital_id FROM hospitals WHERE state = 'NY')\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(DISTINCT clinician_id) FROM clinicians WHERE hospital_id IN (SELECT hospital_id FROM hospitals WHERE state = 'NY')\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_018",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT hospital_name, COUNT(*) AS visit_count FROM visits JOIN hospitals ON visits.hospital_id = hospitals.hospital_id GROUP BY hospital_name\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT hospital_name, COUNT(*) AS visit_count FROM visits JOIN hospitals ON visits.hospital_id = hospitals.hospital_id GROUP BY hospital_name\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_019",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(billed_usd) AS total_billed_usd FROM claims WHERE visit_id IN (SELECT visit_id FROM visits WHERE department = 'emergency')\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT SUM(billed_usd) AS total_billed_usd FROM claims WHERE visit_id IN (SELECT visit_id FROM visits WHERE department = 'emergency')\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_020",
+        "tier": "join",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.3,
+          "json_valid": true,
+          "error": "sql_error: no such column: hospital_id",
+          "failed_seed": "adv_multiclaim_ties",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM claims WHERE claim_status = 'denied' AND hospital_id IN (SELECT hospital_id FROM hospitals WHERE state = 'CA')\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 3,
+          "n_executable": 4,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM claims WHERE claim_status = 'denied' AND payer IN ('Medicare', 'Aetna', 'United', 'BlueCross') AND visit_id IN (SELECT visit_id FROM visits WHERE hospital_id IN (SELECT hospital_id FROM hospitals WHERE state = 'CA'))\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_021",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT h.state, SUM(c.approved_usd) AS total_approved_usd FROM hospitals h JOIN visits v ON h.hospital_id = v.hospital_id JOIN claims c ON v.visit_id = c.visit_id WHERE c.claim_status = 'approved' GROUP BY h.state\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT h.state, SUM(c.approved_usd) AS total_approved_usd FROM hospitals h JOIN visits v ON h.hospital_id = v.hospital_id JOIN claims c ON v.visit_id = c.visit_id WHERE c.claim_status = 'approved' GROUP BY h.state\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_022",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT h.state, AVG(v.wait_minutes) AS avg_wait_minutes FROM visits v JOIN hospitals h ON v.hospital_id = h.hospital_id WHERE v.department = 'emergency' GROUP BY h.state\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT h.state, AVG(v.wait_minutes) AS avg_wait_minutes FROM visits v JOIN hospitals h ON v.hospital_id = h.hospital_id WHERE v.department = 'emergency' GROUP BY h.state\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_023",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM clinicians JOIN visits ON clinicians.clinician_id = visits.clinician_id WHERE clinicians.specialty = 'cardiology'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM visits JOIN clinicians ON visits.clinician_id = clinicians.clinician_id WHERE clinicians.specialty = 'cardiology'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_024",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT h.hospital_name, SUM(c.approved_usd) AS total FROM hospitals h JOIN visits v ON h.hospital_id = v.hospital_id JOIN claims c ON v.visit_id = c.visit_id WHERE c.claim_status = 'approved' GROUP BY h.hospital_name ORDER BY total DESC LIMIT 3\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT h.hospital_name, SUM(c.approved_usd) AS total FROM hospitals h JOIN visits v ON h.hospital_id = v.hospital_id JOIN claims c ON v.visit_id = c.visit_id WHERE c.claim_status = 'approved' GROUP BY h.hospital_name ORDER BY total DESC LIMIT 3\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_025",
+        "tier": "join",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.3,
+          "json_valid": true,
+          "error": "sql_error: no such column: c.claims.approved_usd",
+          "failed_seed": "adv_multiclaim_ties",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT c.specialty, SUM(c.claims.approved_usd) AS total_billed_usd FROM clinicians c JOIN visits v ON c.clinician_id = v.clinician_id JOIN claims cl ON v.visit_id = cl.visit_id GROUP BY c.specialty\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 3,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT c.specialty, SUM(ca.billed_usd) AS total_billed_usd FROM clinicians c JOIN visits v ON c.clinician_id = v.clinician_id JOIN claims ca ON v.visit_id = ca.visit_id GROUP BY c.specialty\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          false,
+          true,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "ood_026",
+        "tier": "join",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM visits JOIN claims ON visits.visit_id = claims.visit_id JOIN hospitals ON visits.hospital_id = hospitals.hospital_id WHERE hospitals.trauma_level = 1 AND claims.claim_status = 'pending'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 1,
+          "n_executable": 6,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(*) FROM visits INNER JOIN claims ON visits.visit_id = claims.visit_id INNER JOIN hospitals ON visits.hospital_id = hospitals.hospital_id WHERE hospitals.trauma_level = 1 AND claims.claim_status = 'pending'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          false,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_027",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT ROUND(SUM(CASE WHEN T2.claim_status = 'denied' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS denial_percentage FROM visits AS T1 JOIN claims AS T2 ON T1.visit_id = T2.visit_id\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 1,
+          "n_executable": 8,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_multiclaim_ties",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT ROUND(SUM(CASE WHEN T2.claim_status = 'denied' THEN 1 ELSE 0 END) * 100 / COUNT(*), 2) AS denial_percentage FROM visits AS T1 JOIN claims AS T2 ON T1.visit_id = T2.visit_id\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "ood_028",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.4,
+          "json_valid": true,
+          "error": "result_mismatch",
+          "failed_seed": "adv_multiclaim_ties",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT ROUND(SUM(100.0 * approved_usd / billed_usd), 2) AS approval_ratio FROM claims WHERE claim_status = 'approved'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_multiclaim_ties",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT ROUND((SUM(CASE WHEN claim_status = 'approved' THEN approved_usd ELSE 0 END) * 100.0 / SUM(billed_usd)), 2) AS approval_ratio FROM claims\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "ood_029",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.4,
+          "json_valid": true,
+          "error": "result_mismatch",
+          "failed_seed": "adv_multiclaim_ties",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT payer, CAST(COUNT(*) AS FLOAT) / SUM(CASE WHEN claim_status = 'denied' THEN 1 ELSE 0 END) * 100 AS denial_rate FROM claims GROUP BY payer\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 2,
+          "n_executable": 7,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT payer, CAST(SUM(CASE WHEN claim_status = 'denied' THEN 1 ELSE 0 END) AS REAL) * 100 / COUNT(*) AS denial_rate FROM claims GROUP BY payer\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "ood_030",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT h.hospital_name FROM hospitals h JOIN visits v ON h.hospital_id = v.hospital_id WHERE v.department = 'emergency' GROUP BY h.hospital_name HAVING AVG(v.wait_minutes) > 60\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT h.hospital_name FROM hospitals AS h JOIN visits AS v ON h.hospital_id = v.hospital_id WHERE v.department = 'emergency' GROUP BY h.hospital_name HAVING AVG(v.wait_minutes) > 60\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_031",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.4,
+          "json_valid": true,
+          "error": "result_mismatch",
+          "failed_seed": "adv_multiclaim_ties",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT ROUND(SUM(billed_usd - approved_usd), 2) AS total_unapproved_gap FROM claims WHERE claim_status = 'denied' OR claim_status = 'pending'\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_multiclaim_ties",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT ROUND(SUM(billed_usd - approved_usd), 2) AS total_unapproved_gap FROM claims WHERE claim_status = 'denied' OR claim_status = 'pending'\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "ood_032",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.3,
+          "json_valid": true,
+          "error": "sql_error: no such column: specialty",
+          "failed_seed": "adv_multiclaim_ties",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT specialty, ROUND(AVG(billed_usd), 2) AS avg_billed_usd FROM claims JOIN visits ON claims.visit_id = visits.visit_id GROUP BY specialty ORDER BY avg_billed_usd DESC LIMIT 1\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 1,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT T2.specialty, ROUND(AVG(T4.billed_usd), 2) AS avg_billed_usd FROM visits AS T1 JOIN clinicians AS T2 ON T1.clinician_id = T2.clinician_id JOIN claims AS T4 ON T1.visit_id = T4.visit_id GROUP BY T2.specialty ORDER BY avg_billed_usd DESC LIMIT 1\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "task_id": "ood_033",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(DISTINCT clinician_id) FROM visits WHERE clinician_id IN (SELECT clinician_id FROM visits GROUP BY clinician_id HAVING COUNT(visit_id) >= 6)\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 2,
+          "n_executable": 6,
+          "exact_match": false,
+          "reward": 0.4,
+          "error": "result_mismatch",
+          "failed_seed": "adv_multiclaim_ties",
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT COUNT(DISTINCT clinician_id) FROM visits GROUP BY clinician_id HAVING COUNT(visit_id) >= 6\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          true,
+          false
+        ]
+      },
+      {
+        "task_id": "ood_034",
+        "tier": "analytics",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT department, ROUND(SUM(CASE WHEN discharged = 1 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS discharge_percentage FROM visits GROUP BY department\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 1,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT department, ROUND(SUM(CASE WHEN discharged THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS discharge_percentage FROM visits GROUP BY department\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          false,
+          true,
+          true,
+          false,
+          true,
+          false,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_035",
+        "tier": "unanswerable",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"Age of patients is not provided in the schema\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"age information is not provided in the given schema\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_036",
+        "tier": "unanswerable",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No column for ICD-10 diagnosis codes exists in the provided schema\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No column for ICD-10 diagnosis codes exists in the provided schema\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_037",
+        "tier": "unanswerable",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No column for salary exists in the provided schema\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No direct way to calculate annual salary from the given schema\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_038",
+        "tier": "unanswerable",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"Insurance plan information is not provided in the given schema\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"Insurance plan information is not available in the provided schema\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_039",
+        "tier": "unanswerable",
+        "greedy": {
+          "exact_match": true,
+          "reward": 1.0,
+          "json_valid": true,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"No phone number column exists in the provided schema\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": true
+        },
+        "maj_vote": {
+          "selected_idx": 0,
+          "n_executable": 8,
+          "exact_match": true,
+          "reward": 1.0,
+          "error": null,
+          "failed_seed": null,
+          "completion": "{\"tool\": \"unanswerable\", \"reason\": \"Phone number information is not present in the given schema\"}"
+        },
+        "oracle_pass_k": true,
+        "sample_exact": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "task_id": "ood_040",
+        "tier": "unanswerable",
+        "greedy": {
+          "exact_match": false,
+          "reward": 0.1,
+          "json_valid": true,
+          "error": "should_be_unanswerable",
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT h.state, COUNT(v.visit_id) AS total_visits, SUM(CASE WHEN v.discharged = 0 THEN 1 ELSE 0 END) AS readmissions, (SUM(CASE WHEN v.discharged = 0 THEN 1 ELSE 0 END) / COUNT(v.visit_id)) * 100 AS readmission_rate FROM hospitals h JOIN visits v ON h.hospital_id = v.hospital_id WHERE v.visit_date >= DATE('now', '-30 days') AND v.discharged = 0 GROUP BY h.state\"}"
+        },
+        "retry1": {
+          "triggered": false,
+          "exact_match": false
+        },
+        "maj_vote": {
+          "selected_idx": 2,
+          "n_executable": 8,
+          "exact_match": false,
+          "reward": 0.1,
+          "error": "should_be_unanswerable",
+          "failed_seed": null,
+          "completion": "{\"tool\": \"run_sql\", \"sql\": \"SELECT h.state, COUNT(v.visit_id) AS total_visits, SUM(CASE WHEN v.discharged = 0 THEN 1 ELSE 0 END) AS readmissions, (SUM(CASE WHEN v.discharged = 0 THEN 1 ELSE 0 END) * 100.0 / COUNT(v.visit_id)) AS readmission_rate FROM hospitals h JOIN visits v ON h.hospital_id = v.hospital_id WHERE v.visit_date >= DATE('now', '-30 days') AND v.discharged = 0 GROUP BY h.state\"}"
+        },
+        "oracle_pass_k": false,
+        "sample_exact": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    ]
+  }
+}

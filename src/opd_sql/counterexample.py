@@ -353,3 +353,62 @@ class CounterexampleVerifier(ExitStack):
         frac = passed / len(checks)
         graded = round(0.4 + 0.3 * frac, 4)
         return replace(first_fail, reward=graded, failed_seed=first_fail_label)
+
+
+class MultiSchemaRewardVerifier(ExitStack):
+    """Unified shaped verifier for SaaS train (counterexample + 8 seeds) and synthetic schemas (3 seeds)."""
+
+    SYNTH_SEEDS = (100, 101, 102)
+
+    def __init__(self, shaped: bool = True):
+        super().__init__()
+        self.shaped = shaped
+        self._saas: CounterexampleVerifier | None = None
+        self._synth_conns: dict[tuple[str, int], sqlite3.Connection] = {}
+
+    def _get_saas(self) -> CounterexampleVerifier:
+        if self._saas is None:
+            self._saas = self.enter_context(
+                CounterexampleVerifier("train", include_seeds=True, shaped=self.shaped)
+            )
+        return self._saas
+
+    def _get_synth(self, schema: str, seed: int) -> sqlite3.Connection:
+        from opd_sql.synth_schemas import SCHEMA_BUILDERS
+
+        key = (schema, seed)
+        if key not in self._synth_conns:
+            db = SCHEMA_BUILDERS[schema](seed=seed)
+            self.callback(db.close)
+            db.execute("PRAGMA query_only = ON")
+            self._synth_conns[key] = db
+        return self._synth_conns[key]
+
+    def score(self, task, completion: str) -> VerifyResult:
+        schema = getattr(task, "schema", None)
+        if schema is None:
+            return self._get_saas().score(task, completion)
+
+        passed = 0
+        first_fail: VerifyResult | None = None
+        first_fail_seed: int | None = None
+        for seed in self.SYNTH_SEEDS:
+            res = verify_completion(self._get_synth(schema, seed), task, completion)
+            if task.expected_tool == "unanswerable":
+                return res
+            if not res.sql_executed:
+                return res
+            if res.exact_match:
+                passed += 1
+            elif first_fail is None:
+                first_fail = res
+                first_fail_seed = seed
+
+        if first_fail is None:
+            return VerifyResult(1.0, True, True, True, True, "run_sql")
+
+        if not self.shaped:
+            return replace(first_fail, failed_seed=first_fail_seed)
+        frac = passed / len(self.SYNTH_SEEDS)
+        graded = round(0.4 + 0.3 * frac, 4)
+        return replace(first_fail, reward=graded, failed_seed=first_fail_seed)

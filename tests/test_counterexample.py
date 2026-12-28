@@ -73,3 +73,20 @@ def test_shaped_reward_separates_partial_from_always_wrong():
             always_wrong,
         )
         assert 0.4 <= vr_bad_rate.reward <= 0.7
+
+
+def test_multi_schema_reward_verifier_handles_saas_and_synth():
+    from opd_sql.counterexample import MultiSchemaRewardVerifier
+    from opd_sql.synth_schemas import get_synth_tasks
+
+    saas_t = get_tasks("train")[0]
+    ecom_t = get_synth_tasks("ecom")[0]
+    log_t = get_synth_tasks("logistics")[0]
+    hr_t = get_synth_tasks("hr")[0]
+
+    with MultiSchemaRewardVerifier(shaped=True) as v:
+        for t in (saas_t, ecom_t, log_t, hr_t):
+            vr = v.score(t, t.reference_completion())
+            assert vr.exact_match and vr.reward == 1.0, (t.task_id, vr)
+            bad = v.score(t, json.dumps({"tool": "run_sql", "sql": "SELECT -999999"}))
+            assert not bad.exact_match and bad.reward == 0.4
