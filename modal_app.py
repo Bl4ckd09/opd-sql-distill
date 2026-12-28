@@ -9,6 +9,7 @@ Usage:
     modal run modal_app.py --mode rollout_difficulty
     modal run modal_app.py --mode grpo_focus
     modal run modal_app.py --mode probe_passk
+    modal run modal_app.py --mode multi_schema
 """
 
 from __future__ import annotations
@@ -1003,6 +1004,322 @@ def run_probe_passk(
     )
 
 
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=5400,
+    volumes={"/root/.cache/huggingface": hf_cache, "/checkpoints": ckpt_vol},
+)
+def run_multi_schema_arm(
+    arm: str = "sft_multi",
+    seed: int = 42,
+    k: int = 8,
+    temperature: float = 0.7,
+    top_p: float = 0.95,
+) -> dict:
+    """Train one multi-schema arm (sft_multi | opd_mix_bf16 | sft_then_opd_bf16)
+    on 4 schemas (SaaS train + E-commerce + Logistics + HR) and evaluate greedy + maj@8
+    on 51-DB replay for SaaS eval (55) and Healthcare OOD (40)."""
+    import gc
+    import random
+
+    import torch
+    import transformers
+    import trl
+    from datasets import Dataset
+    from peft import LoraConfig, PeftModel, get_peft_model
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from trl import SFTConfig, SFTTrainer
+    from opd_sql.dataset import get_tasks
+    from opd_sql.multi_db import MultiDBVerifier
+    from opd_sql.ood_db import OOD_TASKS
+    from opd_sql.probe import (
+        build_messages,
+        select_majority_candidate,
+        summarize_probe_arm,
+    )
+    from opd_sql.synth_schemas import get_synth_tasks
+
+    try:
+        from trl.experimental.gkd import GKDConfig, GKDTrainer
+    except ImportError:
+        from trl import GKDConfig, GKDTrainer
+
+    if arm not in ("sft_multi", "opd_mix_bf16", "sft_then_opd_bf16"):
+        raise ValueError(f"Unknown multi-schema arm: {arm}")
+
+    t0 = time.perf_counter()
+    transformers.set_seed(seed)
+    tokenizer = AutoTokenizer.from_pretrained(STUDENT_3B_ID)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    tokenizer.padding_side = "left"
+
+    all_train = list(get_tasks("train")) + list(get_synth_tasks())
+    rng = random.Random(seed)
+    rng.shuffle(all_train)
+    train_ds = Dataset.from_list(
+        [
+            {
+                "messages": t.to_messages()
+                + [{"role": "assistant", "content": t.reference_completion()}]
+            }
+            for t in all_train
+        ]
+    )
+
+    peft_cfg = LoraConfig(
+        r=16,
+        lora_alpha=32,
+        lora_dropout=0.05,
+        target_modules=[
+            "q_proj",
+            "k_proj",
+            "v_proj",
+            "o_proj",
+            "gate_proj",
+            "up_proj",
+            "down_proj",
+        ],
+        use_dora=True,
+        task_type="CAUSAL_LM",
+    )
+    out_dir = f"/checkpoints/multi_v1/{arm}"
+
+    if arm == "sft_multi":
+        student = AutoModelForCausalLM.from_pretrained(
+            STUDENT_3B_ID, torch_dtype=torch.bfloat16, device_map="auto"
+        )
+        student = get_peft_model(student, peft_cfg)
+        cfg = SFTConfig(
+            output_dir=out_dir,
+            per_device_train_batch_size=4,
+            gradient_accumulation_steps=4,
+            learning_rate=5e-5,
+            lr_scheduler_type="cosine",
+            warmup_ratio=0.05,
+            num_train_epochs=3,
+            bf16=True,
+            logging_steps=10,
+            save_strategy="no",
+            report_to="none",
+            seed=seed,
+        )
+        trainer = SFTTrainer(
+            model=student,
+            args=cfg,
+            train_dataset=train_ds,
+            processing_class=tokenizer,
+        )
+        trainer.train()
+        student.save_pretrained(out_dir)
+        log_history = trainer.state.log_history
+        ckpt_vol.commit()
+        eval_model = student.merge_and_unload()
+    else:
+        # BF16 14B teacher (fits on 80GB H100 alongside 3B student without 4-bit quantization loss)
+        teacher = AutoModelForCausalLM.from_pretrained(
+            TEACHER_ID, torch_dtype=torch.bfloat16, device_map="auto"
+        )
+        teacher.eval()
+
+        student = AutoModelForCausalLM.from_pretrained(
+            STUDENT_3B_ID, torch_dtype=torch.bfloat16, device_map="auto"
+        )
+        if arm == "sft_then_opd_bf16":
+            ckpt_vol.reload()
+            student = PeftModel.from_pretrained(
+                student, "/checkpoints/multi_v1/sft_multi"
+            ).merge_and_unload()
+        if student.config.vocab_size != teacher.config.vocab_size:
+            student.resize_token_embeddings(teacher.config.vocab_size)
+        student = get_peft_model(student, peft_cfg)
+
+        if arm == "opd_mix_bf16":
+            cfg = GKDConfig(
+                output_dir=out_dir,
+                per_device_train_batch_size=4,
+                gradient_accumulation_steps=4,
+                learning_rate=2e-5,
+                max_steps=40,
+                lmbda=0.5,
+                beta=1.0,
+                max_new_tokens=192,
+                bf16=True,
+                logging_steps=10,
+                save_strategy="no",
+                report_to="none",
+                seed=seed,
+            )
+        else:  # sft_then_opd_bf16
+            cfg = GKDConfig(
+                output_dir=out_dir,
+                per_device_train_batch_size=4,
+                gradient_accumulation_steps=4,
+                learning_rate=1e-5,
+                max_steps=25,
+                lmbda=1.0,
+                beta=1.0,
+                max_new_tokens=192,
+                bf16=True,
+                logging_steps=5,
+                save_strategy="no",
+                report_to="none",
+                seed=seed,
+            )
+
+        trainer = GKDTrainer(
+            model=student,
+            teacher_model=teacher,
+            args=cfg,
+            train_dataset=train_ds,
+            processing_class=tokenizer,
+        )
+        trainer.train()
+        student.save_pretrained(out_dir)
+        log_history = trainer.state.log_history
+        ckpt_vol.commit()
+
+        del teacher
+        gc.collect()
+        torch.cuda.empty_cache()
+        eval_model = student.merge_and_unload()
+
+    elapsed_train = time.perf_counter() - t0
+    eval_model.eval()
+    hf_cache.commit()
+
+    def _eval_suite(suite: str, tasks: list) -> dict:
+        tasks_by_id = {t.task_id: t for t in tasks}
+        rows = []
+        with MultiDBVerifier(suite) as verifier:
+            dev_conn = verifier._database(verifier.seeds[0])
+
+            # Batched k-sample generation for maj@k and oracle@k
+            samples_by_id: dict[str, list[str]] = {}
+            for start in range(0, len(tasks), 4):
+                chunk = tasks[start : start + 4]
+                prompts, owners = [], []
+                for task in chunk:
+                    msgs = build_messages(task, suite, "current")
+                    text = tokenizer.apply_chat_template(
+                        msgs, tokenize=False, add_generation_prompt=True
+                    )
+                    prompts.extend([text] * k)
+                    owners.extend([task.task_id] * k)
+                inputs = tokenizer(
+                    prompts,
+                    return_tensors="pt",
+                    padding=True,
+                    padding_side="left",
+                    add_special_tokens=False,
+                ).to(eval_model.device)
+                with torch.no_grad():
+                    out = eval_model.generate(
+                        **inputs,
+                        max_new_tokens=192,
+                        do_sample=True,
+                        temperature=temperature,
+                        top_p=top_p,
+                        pad_token_id=tokenizer.eos_token_id,
+                    )
+                plen = inputs["input_ids"].shape[1]
+                for tid, seq in zip(owners, out):
+                    samples_by_id.setdefault(tid, []).append(
+                        tokenizer.decode(seq[plen:], skip_special_tokens=True)
+                    )
+
+            for task in tasks:
+                msgs = build_messages(task, suite, "current")
+                prompt = tokenizer.apply_chat_template(
+                    msgs, tokenize=False, add_generation_prompt=True
+                )
+                inputs = tokenizer(prompt, return_tensors="pt").to(eval_model.device)
+                with torch.no_grad():
+                    out = eval_model.generate(
+                        **inputs,
+                        max_new_tokens=192,
+                        do_sample=False,
+                        pad_token_id=tokenizer.eos_token_id,
+                    )
+                greedy_text = tokenizer.decode(
+                    out[0][inputs["input_ids"].shape[1] :], skip_special_tokens=True
+                )
+                greedy_vr = verifier.score(task, greedy_text)
+
+                comps = samples_by_id[task.task_id]
+                sample_vrs = [verifier.score(task, c) for c in comps]
+                maj_idx, n_exec = select_majority_candidate(dev_conn, comps)
+                maj_vr = sample_vrs[maj_idx]
+
+                rows.append(
+                    {
+                        "task_id": task.task_id,
+                        "tier": task.tier,
+                        "greedy": {
+                            "exact_match": greedy_vr.exact_match,
+                            "reward": greedy_vr.reward,
+                            "json_valid": greedy_vr.json_valid,
+                            "error": greedy_vr.error,
+                            "failed_seed": greedy_vr.failed_seed,
+                            "completion": greedy_text,
+                        },
+                        "retry1": {
+                            "triggered": False,
+                            "exact_match": greedy_vr.exact_match,
+                        },
+                        "maj_vote": {
+                            "selected_idx": maj_idx,
+                            "n_executable": n_exec,
+                            "exact_match": maj_vr.exact_match,
+                            "reward": maj_vr.reward,
+                            "error": maj_vr.error,
+                            "failed_seed": maj_vr.failed_seed,
+                            "completion": comps[maj_idx],
+                        },
+                        "oracle_pass_k": any(vr.exact_match for vr in sample_vrs),
+                        "sample_exact": [vr.exact_match for vr in sample_vrs],
+                    }
+                )
+
+        summary = summarize_probe_arm(rows, tasks_by_id)
+        print(
+            f"[{arm} | {suite}] greedy={summary['greedy_exact']}/{summary['n_tasks']} "
+            f"(fam={summary['greedy_family_macro']:.3f}) "
+            f"maj@{k}={summary['maj_vote_exact']}/{summary['n_tasks']} "
+            f"oracle@{k}={summary['oracle_pass_k']}/{summary['n_tasks']} "
+            f"strict_json={summary['greedy_strict_json']:.3f}"
+        )
+        return {"suite": suite, "summary": summary, "rows": rows}
+
+    saas_eval = _eval_suite("saas", get_tasks("eval"))
+    health_eval = _eval_suite("health", list(OOD_TASKS))
+    total_s = time.perf_counter() - t0
+    gpu = "H100"
+    return json.loads(
+        json.dumps(
+            {
+                "arm": arm,
+                "n_train_tasks": len(all_train),
+                "seed": seed,
+                "k": k,
+                "gpu": gpu,
+                "train_s": round(elapsed_train, 1),
+                "elapsed_s": round(total_s, 1),
+                "gpu_cost_usd": round((total_s / 3600.0) * MODAL_RATES_PER_HR[gpu], 4),
+                "versions": {
+                    "trl": str(trl.__version__),
+                    "transformers": str(transformers.__version__),
+                    "torch": str(torch.__version__),
+                },
+                "log_history": log_history,
+                "saas": saas_eval,
+                "health": health_eval,
+            }
+        )
+    )
+
+
 @app.local_entrypoint()
 def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
     out_dir = Path("results/all_seeds_v1/family_v2")
@@ -1140,6 +1457,48 @@ def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
                 f"retry1={s['retry1_exact']}/{s['n_tasks']} "
                 f"maj={s['maj_vote_exact']}/{s['n_tasks']} "
                 f"oracle@{res['k']}={s['oracle_pass_k']}/{s['n_tasks']}"
+            )
+    elif mode == "multi_schema":
+        multi_dir = out_dir.parent / "multi_v1"
+        multi_dir.mkdir(parents=True, exist_ok=True)
+
+        # Spawn sft_multi and opd_mix_bf16 in parallel; run sft_then_opd_bf16 once sft_multi finishes.
+        h_sft = run_multi_schema_arm.spawn(arm="sft_multi")
+        h_mix = run_multi_schema_arm.spawn(arm="opd_mix_bf16")
+
+        sft_res = h_sft.get()
+        (multi_dir / "sft_multi.json").write_text(json.dumps(sft_res, indent=2))
+        print(
+            f"Saved sft_multi.json | cost=${sft_res['gpu_cost_usd']:.4f} "
+            f"| saas={sft_res['saas']['summary']['greedy_exact']}/55 "
+            f"(maj={sft_res['saas']['summary']['maj_vote_exact']}/55) "
+            f"| health={sft_res['health']['summary']['greedy_exact']}/40"
+        )
+
+        h_then = run_multi_schema_arm.spawn(arm="sft_then_opd_bf16")
+
+        for name, handle in (("opd_mix_bf16", h_mix), ("sft_then_opd_bf16", h_then)):
+            res = handle.get()
+            (multi_dir / f"{name}.json").write_text(json.dumps(res, indent=2))
+            print(
+                f"Saved {name}.json | cost=${res['gpu_cost_usd']:.4f} "
+                f"| saas={res['saas']['summary']['greedy_exact']}/55 "
+                f"(maj={res['saas']['summary']['maj_vote_exact']}/55) "
+                f"| health={res['health']['summary']['greedy_exact']}/40"
+            )
+    elif mode == "multi_opd":
+        multi_dir = out_dir.parent / "multi_v1"
+        multi_dir.mkdir(parents=True, exist_ok=True)
+        h_mix = run_multi_schema_arm.spawn(arm="opd_mix_bf16")
+        h_then = run_multi_schema_arm.spawn(arm="sft_then_opd_bf16")
+        for name, handle in (("opd_mix_bf16", h_mix), ("sft_then_opd_bf16", h_then)):
+            res = handle.get()
+            (multi_dir / f"{name}.json").write_text(json.dumps(res, indent=2))
+            print(
+                f"Saved {name}.json | cost=${res['gpu_cost_usd']:.4f} "
+                f"| saas={res['saas']['summary']['greedy_exact']}/55 "
+                f"(maj={res['saas']['summary']['maj_vote_exact']}/55) "
+                f"| health={res['health']['summary']['greedy_exact']}/40"
             )
     else:
         raise ValueError(f"Unknown mode: {mode}")
