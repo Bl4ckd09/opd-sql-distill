@@ -8,6 +8,7 @@ Usage:
     modal run modal_app.py --mode grpo_dora_ngu
     modal run modal_app.py --mode rollout_difficulty
     modal run modal_app.py --mode grpo_focus
+    modal run modal_app.py --mode probe_passk
 """
 
 from __future__ import annotations
@@ -773,6 +774,235 @@ def run_rollout_difficulty(samples: int = 16) -> dict:
     }))
 
 
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=3600,
+    volumes={"/root/.cache/huggingface": hf_cache, "/checkpoints": ckpt_vol},
+)
+def run_probe_passk(
+    k: int = 8,
+    temperature: float = 0.7,
+    top_p: float = 0.95,
+    seed: int = 42,
+) -> dict:
+    """Run pass@k, schema-grounding, and 1-turn execution-retry probe on base 3B and OPD 3B."""
+    import gc
+
+    import torch
+    import transformers
+    from peft import PeftModel
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from opd_sql.dataset import get_tasks
+    from opd_sql.multi_db import MultiDBVerifier
+    from opd_sql.ood_db import OOD_TASKS
+    from opd_sql.probe import (
+        build_messages,
+        build_retry_messages,
+        check_executable,
+        select_majority_candidate,
+        summarize_probe_arm,
+    )
+
+    t0 = time.perf_counter()
+    transformers.set_seed(seed)
+    tokenizer = AutoTokenizer.from_pretrained(STUDENT_3B_ID)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    tokenizer.padding_side = "left"
+
+    suites = {
+        "saas": get_tasks("eval"),
+        "health": list(OOD_TASKS),
+    }
+
+    def _generate_greedy(model, msgs: list[dict[str, str]]) -> str:
+        prompt = tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+        inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
+        with torch.no_grad():
+            out = model.generate(
+                **inputs,
+                max_new_tokens=192,
+                do_sample=False,
+                pad_token_id=tokenizer.eos_token_id,
+            )
+        gen_ids = out[0][inputs["input_ids"].shape[1] :]
+        return tokenizer.decode(gen_ids, skip_special_tokens=True)
+
+    def _generate_samples_batch(model, prompts: list[str]) -> list[str]:
+        inputs = tokenizer(
+            prompts,
+            return_tensors="pt",
+            padding=True,
+            padding_side="left",
+            add_special_tokens=False,
+        ).to(model.device)
+        with torch.no_grad():
+            out = model.generate(
+                **inputs,
+                max_new_tokens=192,
+                do_sample=True,
+                temperature=temperature,
+                top_p=top_p,
+                pad_token_id=tokenizer.eos_token_id,
+            )
+        prompt_len = inputs["input_ids"].shape[1]
+        return [
+            tokenizer.decode(out[i][prompt_len:], skip_special_tokens=True)
+            for i in range(len(prompts))
+        ]
+
+    def _eval_arm(model, model_key: str, prompt_style: str, suite: str) -> dict:
+        tasks = suites[suite]
+        tasks_by_id = {t.task_id: t for t in tasks}
+        rows = []
+        with MultiDBVerifier(suite) as verifier:
+            dev_conn = verifier._database(verifier.seeds[0])
+
+            # 1. Batched k-sample generation (4 tasks * k samples per batch)
+            samples_by_id: dict[str, list[str]] = {}
+            tasks_per_batch = 4
+            for start in range(0, len(tasks), tasks_per_batch):
+                chunk = tasks[start : start + tasks_per_batch]
+                prompts = []
+                owners = []
+                for task in chunk:
+                    msgs = build_messages(task, suite, prompt_style)
+                    text = tokenizer.apply_chat_template(
+                        msgs, tokenize=False, add_generation_prompt=True
+                    )
+                    prompts.extend([text] * k)
+                    owners.extend([task.task_id] * k)
+                decoded = _generate_samples_batch(model, prompts)
+                for tid, comp in zip(owners, decoded):
+                    samples_by_id.setdefault(tid, []).append(comp)
+
+            # 2. Greedy + 1-turn execution retry + scoring
+            for task in tasks:
+                msgs = build_messages(task, suite, prompt_style)
+                greedy_text = _generate_greedy(model, msgs)
+                greedy_vr = verifier.score(task, greedy_text)
+
+                ok_exec, feedback, _ = check_executable(dev_conn, greedy_text)
+                if not ok_exec:
+                    retry_msgs = build_retry_messages(msgs, greedy_text, feedback or "invalid")
+                    retry_text = _generate_greedy(model, retry_msgs)
+                    retry_vr = verifier.score(task, retry_text)
+                    retry_info = {
+                        "triggered": True,
+                        "feedback": feedback,
+                        "exact_match": retry_vr.exact_match,
+                        "reward": retry_vr.reward,
+                        "error": retry_vr.error,
+                        "failed_seed": retry_vr.failed_seed,
+                        "completion": retry_text,
+                    }
+                else:
+                    retry_info = {
+                        "triggered": False,
+                        "feedback": None,
+                        "exact_match": greedy_vr.exact_match,
+                        "reward": greedy_vr.reward,
+                        "error": greedy_vr.error,
+                        "failed_seed": greedy_vr.failed_seed,
+                        "completion": greedy_text,
+                    }
+
+                comps = samples_by_id[task.task_id]
+                sample_vrs = [verifier.score(task, c) for c in comps]
+                maj_idx, n_exec = select_majority_candidate(dev_conn, comps)
+                maj_vr = sample_vrs[maj_idx]
+
+                rows.append(
+                    {
+                        "task_id": task.task_id,
+                        "tier": task.tier,
+                        "greedy": {
+                            "exact_match": greedy_vr.exact_match,
+                            "reward": greedy_vr.reward,
+                            "json_valid": greedy_vr.json_valid,
+                            "error": greedy_vr.error,
+                            "failed_seed": greedy_vr.failed_seed,
+                            "completion": greedy_text,
+                        },
+                        "retry1": retry_info,
+                        "maj_vote": {
+                            "selected_idx": maj_idx,
+                            "n_executable": n_exec,
+                            "exact_match": maj_vr.exact_match,
+                            "reward": maj_vr.reward,
+                            "error": maj_vr.error,
+                            "failed_seed": maj_vr.failed_seed,
+                            "completion": comps[maj_idx],
+                        },
+                        "oracle_pass_k": any(vr.exact_match for vr in sample_vrs),
+                        "sample_exact": [vr.exact_match for vr in sample_vrs],
+                        "sample_errors": [vr.error for vr in sample_vrs],
+                    }
+                )
+
+        summary = summarize_probe_arm(rows, tasks_by_id)
+        print(
+            f"[{model_key} | {prompt_style} | {suite}] "
+            f"greedy={summary['greedy_exact']}/{summary['n_tasks']} "
+            f"retry1={summary['retry1_exact']}/{summary['n_tasks']} "
+            f"maj={summary['maj_vote_exact']}/{summary['n_tasks']} "
+            f"oracle@{k}={summary['oracle_pass_k']}/{summary['n_tasks']} "
+            f"(fam_macro: greedy={summary['greedy_family_macro']:.3f}, oracle={summary['oracle_family_macro']:.3f})"
+        )
+        return {
+            "model": model_key,
+            "prompt_style": prompt_style,
+            "suite": suite,
+            "summary": summary,
+            "rows": rows,
+        }
+
+    arms: dict[str, dict] = {}
+    summaries: dict[str, dict] = {}
+
+    for model_key in ("baseline_3b", "opd_3b_dora"):
+        model = AutoModelForCausalLM.from_pretrained(
+            STUDENT_3B_ID, torch_dtype=torch.bfloat16, device_map="auto"
+        )
+        if model_key == "opd_3b_dora":
+            model.resize_token_embeddings(152064)
+            model = PeftModel.from_pretrained(
+                model, "/checkpoints/family_v2/opd_3b_dora"
+            ).merge_and_unload()
+        model.eval()
+
+        for prompt_style in ("current", "grounded"):
+            for suite in ("saas", "health"):
+                key = f"{model_key}__{prompt_style}__{suite}"
+                arm_res = _eval_arm(model, model_key, prompt_style, suite)
+                arms[key] = arm_res
+                summaries[key] = arm_res["summary"]
+
+        del model
+        gc.collect()
+        torch.cuda.empty_cache()
+
+    elapsed_s = time.perf_counter() - t0
+    hf_cache.commit()
+    gpu = "H100"
+    return json.loads(
+        json.dumps(
+            {
+                "k": k,
+                "temperature": temperature,
+                "top_p": top_p,
+                "seed": seed,
+                "gpu": gpu,
+                "elapsed_s": round(elapsed_s, 1),
+                "gpu_cost_usd": round((elapsed_s / 3600.0) * MODAL_RATES_PER_HR[gpu], 4),
+                "summaries": summaries,
+                "arms": arms,
+            }
+        )
+    )
+
+
 @app.local_entrypoint()
 def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
     out_dir = Path("results/all_seeds_v1/family_v2")
@@ -899,5 +1129,17 @@ def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
             print(f"{name} id_exact={id_exact:.4f} ood_exact={ood_exact:.4f}")
         if failed:
             raise SystemExit(1)
+    elif mode == "probe_passk":
+        res = run_probe_passk.remote()
+        path = out_dir.parent / "probe_passk.json"
+        path.write_text(json.dumps(res, indent=2))
+        print(f"Saved {path} | cost=${res['gpu_cost_usd']:.4f} | elapsed={res['elapsed_s']}s")
+        for key, s in res["summaries"].items():
+            print(
+                f"  {key}: greedy={s['greedy_exact']}/{s['n_tasks']} "
+                f"retry1={s['retry1_exact']}/{s['n_tasks']} "
+                f"maj={s['maj_vote_exact']}/{s['n_tasks']} "
+                f"oracle@{res['k']}={s['oracle_pass_k']}/{s['n_tasks']}"
+            )
     else:
         raise ValueError(f"Unknown mode: {mode}")
