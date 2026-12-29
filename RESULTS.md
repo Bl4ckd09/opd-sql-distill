@@ -94,6 +94,18 @@ Evaluated across 11 BIRD Mini-Dev SQLite databases with a compact schema-only pr
 
 Both distilled models beat their bases on every BIRD metric (execution accuracy, SQL execution rate, and strict JSON compliance). Absolute EX stays low even for the 14B teacher (15%) because BIRD databases have wide schemas and literal string filters that need sample cell values and column descriptions.
 
+#### 2-turn result-preview repair vs error-only retry (`opd_qwen25_coder_3b`)
+
+Tested on `opd_qwen25_coder_3b` across SaaS (55), Healthcare OOD (40), and 100 BIRD Mini-Dev SQLite tasks with up to 3 sample cell values per column (`results/all_seeds_v1/repair_eval.json`, $0.95).
+
+| Suite | Turn 1 greedy | Error-only retry | Turn 2 result-preview | Fixes / Regressions (Turn 2) |
+|---|---:|---:|---:|---|
+| SaaS (55) | 47/55 | 47/55 (+0/-0) | 46/55 | +1 / -2 |
+| Healthcare OOD (40) | 36/40 | 36/40 (+0/-0) | 32/40 | +0 / -4 |
+| BIRD Mini-Dev (100, with samples) | 8/100 | 11/100 (+3/-0) | 10/100 | +4 / -2 |
+
+Unconditional Turn-2 revision on executable queries caused more regressions than fixes on SaaS and Healthcare (-6 regressions vs +1 fix) because the 1-turn-trained 3B student second-guessed correct answers. Gating retry strictly on SQLite execution failure produced zero regressions across all 195 tasks and raised BIRD Mini-Dev EX from 8/100 to 11/100.
+
 ## Historical results on one database per schema
 
 Updated 27 December 2026. In the first version, 36 of the 55 evaluation tasks shared a query template with training. The scorer also rejected some correct unrounded numbers. The current split keeps each SQL family entirely in training or evaluation. The 3B arms were retrained on it, and every saved answer below was scored with the fixed scorer.
