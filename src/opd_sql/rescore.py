@@ -66,7 +66,7 @@ def replay(folder):
         for path in sorted(folder.rglob("*.json")):
             source = str(path.relative_to(folder))
             data = json.loads(path.read_text())
-            if "dataset" in data or "hourly_rate_usd" in data:
+            if "dataset" in data or "hourly_rate_usd" in data or "repair_eval" in data:
                 continue
             if "rows" in data:
                 new = replay_rollouts(data, pool["train"])

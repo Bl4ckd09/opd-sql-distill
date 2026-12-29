@@ -14,6 +14,7 @@ Usage:
     modal run modal_app.py --mode student_baseline
     modal run modal_app.py --mode student_opd
     modal run modal_app.py --mode bird_and_serving
+    modal run modal_app.py --mode repair_eval
 """
 
 from __future__ import annotations
@@ -2313,6 +2314,196 @@ def run_serving_bench(warmup: int = 5) -> dict:
     )
 
 
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=3600,
+    volumes={"/root/.cache/huggingface": hf_cache, "/checkpoints": ckpt_vol},
+)
+def run_repair_eval(bird_limit: int = 100, seed: int = 42) -> dict:
+    """Test 2-turn result-preview semantic repair on opd_qwen25_coder_3b across SaaS, Health, and BIRD."""
+    import sqlite3
+
+    import torch
+    import transformers
+    from datasets import load_dataset
+    from peft import PeftModel
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from opd_sql.bird_eval import (
+        build_bird_messages,
+        score_bird_completion,
+        stratified_bird_sample,
+    )
+    from opd_sql.counterexample import CounterexampleVerifier
+    from opd_sql.dataset import get_tasks
+    from opd_sql.ood_db import OOD_TASKS
+    from opd_sql.probe import build_messages
+    from opd_sql.repair import (
+        build_repair_messages,
+        execute_preview,
+        extract_sqlite_schema_with_samples,
+        summarize_repair,
+    )
+
+    t0 = time.perf_counter()
+    transformers.set_seed(seed)
+    base_id = "Qwen/Qwen2.5-Coder-3B-Instruct"
+    adapter_dir = "/checkpoints/upgrade_v1/opd_qwen25_coder_3b"
+
+    ckpt_vol.reload()
+    tokenizer = AutoTokenizer.from_pretrained(base_id)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    tokenizer.padding_side = "left"
+
+    model = AutoModelForCausalLM.from_pretrained(
+        base_id, torch_dtype=torch.bfloat16, device_map="auto"
+    )
+    model.resize_token_embeddings(152064)
+    model = PeftModel.from_pretrained(model, adapter_dir).merge_and_unload()
+    model.eval()
+
+    def _gen(msgs: list[dict[str, str]], max_new: int = 224) -> tuple[str, float]:
+        prompt = _apply_chat(tokenizer, msgs, enable_thinking=False)
+        inp = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=3584).to(
+            model.device
+        )
+        t_req = time.perf_counter()
+        with torch.no_grad():
+            out = model.generate(
+                **inp,
+                max_new_tokens=max_new,
+                do_sample=False,
+                pad_token_id=tokenizer.eos_token_id,
+            )
+        dt_ms = round((time.perf_counter() - t_req) * 1000.0, 1)
+        gen = out[0][inp["input_ids"].shape[1] :]
+        return tokenizer.decode(gen, skip_special_tokens=True), dt_ms
+
+    suites_out: dict[str, dict] = {}
+    summaries: dict[str, dict] = {}
+
+    # 1 & 2. SaaS (55) and Healthcare OOD (40)
+    for suite, tasks in (("saas", get_tasks("eval")), ("health", list(OOD_TASKS))):
+        rows = []
+        with CounterexampleVerifier(suite, include_seeds=True, shaped=False) as verifier:
+            dev_conn = verifier._get_seed(verifier.seeds[0])
+            for task in tasks:
+                base_msgs = build_messages(task, suite, "current")
+                c1, ms1 = _gen(base_msgs, max_new=192)
+                vr1 = verifier.score(task, c1)
+                ok1, prev1 = execute_preview(dev_conn, c1)
+
+                repair_msgs = build_repair_messages(base_msgs, c1, ok1, prev1)
+                c2, ms2 = _gen(repair_msgs, max_new=192)
+                vr2 = verifier.score(task, c2)
+
+                err_only_exact = vr2.exact_match if not ok1 else vr1.exact_match
+                rows.append(
+                    {
+                        "task_id": task.task_id,
+                        "tier": task.tier,
+                        "turn1_exec_ok": ok1,
+                        "preview": prev1,
+                        "turn1": {
+                            "exact_match": vr1.exact_match,
+                            "error": vr1.error,
+                            "latency_ms": ms1,
+                            "completion": c1,
+                        },
+                        "error_only_retry": {"exact_match": err_only_exact},
+                        "turn2": {
+                            "exact_match": vr2.exact_match,
+                            "error": vr2.error,
+                            "latency_ms": ms2,
+                            "completion": c2,
+                        },
+                    }
+                )
+
+        s = summarize_repair(rows)
+        suites_out[suite] = {"summary": s, "rows": rows}
+        summaries[suite] = s
+        print(
+            f"[REPAIR | {suite}] t1={s['turn1_exact']}/{s['n_tasks']} "
+            f"err_retry={s['error_only_exact']}/{s['n_tasks']} (+{s['error_only_fixed']}/-{s['error_only_regressed']}) "
+            f"t2_preview={s['turn2_exact']}/{s['n_tasks']} (+{s['fixed']}/-{s['regressed']})"
+        )
+
+    # 3. BIRD Mini-Dev SQLite (100 tasks) WITH sample cell values in schema + 2-turn repair
+    bird_root = Path("/root/.cache/huggingface/bird_minidev")
+    sqlite_by_db = {p.stem: p for p in bird_root.rglob("*.sqlite")}
+    if sqlite_by_db:
+        ds = load_dataset("birdsql/bird_mini_dev", split="mini_dev_sqlite")
+        raw_rows = [dict(r) for r in ds if r["db_id"] in sqlite_by_db]
+        bird_tasks = stratified_bird_sample(raw_rows, limit=bird_limit, seed=seed)
+        schema_cache = {
+            db_id: extract_sqlite_schema_with_samples(sqlite_by_db[db_id], max_sample_vals=3)
+            for db_id in sorted({t["db_id"] for t in bird_tasks})
+        }
+        bird_rows = []
+        for task in bird_tasks:
+            db_id = task["db_id"]
+            db_path = sqlite_by_db[db_id]
+            base_msgs = build_bird_messages(
+                task["question"], task.get("evidence", ""), schema_cache[db_id]
+            )
+            c1, ms1 = _gen(base_msgs, max_new=256)
+            v1 = score_bird_completion(db_path, task["SQL"], c1, timeout_s=5.0)
+
+            uri = f"file:{db_path.resolve()}?mode=ro"
+            conn = sqlite3.connect(uri, uri=True)
+            try:
+                ok1, prev1 = execute_preview(conn, c1)
+            finally:
+                conn.close()
+
+            repair_msgs = build_repair_messages(base_msgs, c1, ok1, prev1)
+            c2, ms2 = _gen(repair_msgs, max_new=256)
+            v2 = score_bird_completion(db_path, task["SQL"], c2, timeout_s=5.0)
+
+            err_only_exact = v2["exact_match"] if not ok1 else v1["exact_match"]
+            bird_rows.append(
+                {
+                    "task_id": str(task.get("question_id")),
+                    "db_id": db_id,
+                    "difficulty": task.get("difficulty", "unknown"),
+                    "turn1_exec_ok": ok1,
+                    "preview": prev1,
+                    "turn1": {**v1, "latency_ms": ms1, "completion": c1},
+                    "error_only_retry": {"exact_match": err_only_exact},
+                    "turn2": {**v2, "latency_ms": ms2, "completion": c2},
+                }
+            )
+
+        sb = summarize_repair(bird_rows)
+        suites_out["bird_samples"] = {"summary": sb, "rows": bird_rows}
+        summaries["bird_samples"] = sb
+        print(
+            f"[REPAIR | bird_samples] t1={sb['turn1_exact']}/{sb['n_tasks']} "
+            f"err_retry={sb['error_only_exact']}/{sb['n_tasks']} (+{sb['error_only_fixed']}/-{sb['error_only_regressed']}) "
+            f"t2_preview={sb['turn2_exact']}/{sb['n_tasks']} (+{sb['fixed']}/-{sb['regressed']})"
+        )
+
+    total_s = time.perf_counter() - t0
+    gpu = "H100"
+    return json.loads(
+        json.dumps(
+            {
+                "repair_eval": True,
+                "model": base_id,
+                "adapter": adapter_dir,
+                "seed": seed,
+                "gpu": gpu,
+                "elapsed_s": round(total_s, 1),
+                "gpu_cost_usd": round((total_s / 3600.0) * MODAL_RATES_PER_HR[gpu], 4),
+                "summaries": summaries,
+                "suites": suites_out,
+            }
+        )
+    )
+
+
 @app.local_entrypoint()
 def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
     out_dir = Path("results/all_seeds_v1/family_v2")
@@ -2580,5 +2771,17 @@ def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
         bird_path = out_dir.parent / "bird_minidev_100.json"
         bird_path.write_text(json.dumps(bird_res, indent=2))
         print(f"Saved {bird_path} | cost=${bird_res['gpu_cost_usd']:.4f}")
+    elif mode == "repair_eval":
+        res = run_repair_eval.remote(bird_limit=100)
+        path = out_dir.parent / "repair_eval.json"
+        path.write_text(json.dumps(res, indent=2))
+        print(f"Saved {path} | cost=${res['gpu_cost_usd']:.4f}")
+        for name, s in res["summaries"].items():
+            print(
+                f"  {name}: t1={s['turn1_exact']}/{s['n_tasks']} "
+                f"err_retry={s['error_only_exact']}/{s['n_tasks']} "
+                f"t2_preview={s['turn2_exact']}/{s['n_tasks']} "
+                f"(+{s['fixed']}/-{s['regressed']})"
+            )
     else:
         raise ValueError(f"Unknown mode: {mode}")
