@@ -2020,7 +2020,7 @@ def run_bird_eval(limit: int = 100, seed: int = 42) -> dict:
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from opd_sql.bird_eval import (
         build_bird_messages,
-        extract_sqlite_schema,
+        extract_sqlite_ddl,
         score_bird_completion,
         stratified_bird_sample,
         summarize_bird_results,
@@ -2046,12 +2046,12 @@ def run_bird_eval(limit: int = 100, seed: int = 42) -> dict:
         sqlite_by_db[p.stem] = p
     print(f"Found {len(sqlite_by_db)} BIRD SQLite databases")
 
-    # 2. Load BIRD Mini-Dev SQLite questions
+    # 2. Load BIRD Mini-Dev SQLite questions (proportional difficulty mix + full CREATE TABLE DDL)
     ds = load_dataset("birdsql/bird_mini_dev", split="mini_dev_sqlite")
     raw_rows = [dict(r) for r in ds if r["db_id"] in sqlite_by_db]
     tasks = stratified_bird_sample(raw_rows, limit=limit, seed=seed)
     schema_cache = {
-        db_id: extract_sqlite_schema(sqlite_by_db[db_id])
+        db_id: extract_sqlite_ddl(sqlite_by_db[db_id])
         for db_id in sorted({t["db_id"] for t in tasks})
     }
     print(f"Sampled {len(tasks)} BIRD Mini-Dev tasks across {len(schema_cache)} DBs")
@@ -2059,7 +2059,6 @@ def run_bird_eval(limit: int = 100, seed: int = 42) -> dict:
     specs = [
         ("base_qwen25_coder_3b", "Qwen/Qwen2.5-Coder-3B-Instruct", None, False),
         ("opd_qwen25_coder_3b", "Qwen/Qwen2.5-Coder-3B-Instruct", "/checkpoints/upgrade_v1/opd_qwen25_coder_3b", True),
-        ("base_qwen3_4b", "Qwen/Qwen3-4B", None, False),
         ("opd_qwen3_4b", "Qwen/Qwen3-4B", "/checkpoints/upgrade_v1/opd_qwen3_4b", False),
         ("teacher_qwen25_14b", TEACHER_ID, None, False),
     ]
@@ -2085,23 +2084,32 @@ def run_bird_eval(limit: int = 100, seed: int = 42) -> dict:
         model.eval()
 
         rows_out = []
+        n_input_truncated = 0
+        n_output_clipped = 0
+        max_input_len = 12288
+        max_new = 512
         for task in tasks:
             db_id = task["db_id"]
             msgs = build_bird_messages(
                 task["question"], task.get("evidence", ""), schema_cache[db_id]
             )
             prompt = _apply_chat(tokenizer, msgs, enable_thinking=False)
-            inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=3584).to(
+            full_len = len(tokenizer.encode(prompt, add_special_tokens=False))
+            if full_len > max_input_len:
+                n_input_truncated += 1
+            inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=max_input_len).to(
                 model.device
             )
             with torch.no_grad():
                 out = model.generate(
                     **inputs,
-                    max_new_tokens=256,
+                    max_new_tokens=max_new,
                     do_sample=False,
                     pad_token_id=tokenizer.eos_token_id,
                 )
             gen_ids = out[0][inputs["input_ids"].shape[1] :]
+            if int(gen_ids.shape[0]) >= max_new:
+                n_output_clipped += 1
             text = tokenizer.decode(gen_ids, skip_special_tokens=True)
             verdict = score_bird_completion(sqlite_by_db[db_id], task["SQL"], text, timeout_s=5.0)
             rows_out.append(
@@ -2109,6 +2117,8 @@ def run_bird_eval(limit: int = 100, seed: int = 42) -> dict:
                     "question_id": task.get("question_id"),
                     "db_id": db_id,
                     "difficulty": task.get("difficulty", "unknown"),
+                    "input_tokens": full_len,
+                    "output_tokens": int(gen_ids.shape[0]),
                     **verdict,
                     "completion": text,
                 }
@@ -2116,12 +2126,15 @@ def run_bird_eval(limit: int = 100, seed: int = 42) -> dict:
 
         summary = summarize_bird_results(rows_out)
         summary["elapsed_s"] = round(time.perf_counter() - t_arm, 1)
+        summary["n_input_truncated"] = n_input_truncated
+        summary["n_output_clipped"] = n_output_clipped
         arms[arm_name] = {"model": base_id, "adapter": adapter_dir, "summary": summary, "rows": rows_out}
         summaries[arm_name] = summary
         print(
-            f"[BIRD | {arm_name}] EX={summary['exact']}/{summary['n_tasks']} "
+            f"[BIRD v2 | {arm_name}] EX={summary['exact']}/{summary['n_tasks']} "
             f"({summary['ex_acc']*100:.1f}%) strict_json={summary['strict_json_rate']*100:.1f}% "
-            f"exec={summary['sql_executed_rate']*100:.1f}% ({summary['elapsed_s']}s)"
+            f"exec={summary['sql_executed_rate']*100:.1f}% "
+            f"in_trunc={n_input_truncated} out_clip={n_output_clipped} ({summary['elapsed_s']}s)"
         )
 
         del model
@@ -2768,7 +2781,7 @@ def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
         print(f"Saved {bird_path} | cost=${bird_res['gpu_cost_usd']:.4f}")
     elif mode == "bird_eval":
         bird_res = run_bird_eval.remote(limit=100)
-        bird_path = out_dir.parent / "bird_minidev_100.json"
+        bird_path = out_dir.parent / "bird_minidev_100_v2.json"
         bird_path.write_text(json.dumps(bird_res, indent=2))
         print(f"Saved {bird_path} | cost=${bird_res['gpu_cost_usd']:.4f}")
     elif mode == "repair_eval":

@@ -7,6 +7,7 @@ import sqlite3
 
 from opd_sql.bird_eval import (
     build_bird_messages,
+    extract_sqlite_ddl,
     extract_sqlite_schema,
     score_bird_completion,
     stratified_bird_sample,
@@ -71,3 +72,21 @@ def test_stratified_sample_and_summary():
     s = summarize_bird_results(scored)
     assert s["exact"] == 1 and s["ex_acc"] == 0.5
     assert s["by_difficulty"]["simple"] == {"n": 1, "exact": 1}
+
+
+def test_extract_ddl_and_proportional_sampling(tmp_path):
+    db_path = tmp_path / "schools.sqlite"
+    _make_sample_db(db_path)
+    ddl = extract_sqlite_ddl(db_path)
+    assert "CREATE TABLE schools" in ddl
+    assert "REFERENCES schools(id)" in ddl
+
+    # 30 simple, 50 moderate, 20 challenging -> limit 20 should yield 6 / 10 / 4
+    rows = (
+        [{"question_id": i, "db_id": f"db_{i % 3}", "difficulty": "simple"} for i in range(30)]
+        + [{"question_id": 100 + i, "db_id": f"db_{i % 3}", "difficulty": "moderate"} for i in range(50)]
+        + [{"question_id": 200 + i, "db_id": f"db_{i % 3}", "difficulty": "challenging"} for i in range(20)]
+    )
+    picked = stratified_bird_sample(rows, limit=20, seed=42)
+    counts = {d: sum(1 for r in picked if r["difficulty"] == d) for d in ("simple", "moderate", "challenging")}
+    assert counts == {"simple": 6, "moderate": 10, "challenging": 4}
