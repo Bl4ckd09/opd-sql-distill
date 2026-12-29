@@ -20,6 +20,42 @@ The evaluation uses SaaS seeds 0 through 50 and healthcare seeds 0 through 49 pl
 
 New GRPO runs use separate training seeds 100 through 107. Replaying 2,640 saved training samples changed the number of tasks with both correct and incorrect samples from 62 to 63. Future focused runs select tasks using those new scores. New outputs go under `results/all_seeds_v1/`. The saved JSON files below retain the original scores.
 
+## Multi-schema distillation, counterexample verification, and follow-up GRPO
+
+Added 28 December 2026. All arms below use the clean `current` prompt, `Qwen2.5-3B-Instruct` with rank-16 DoRA, and 51-database replay plus targeted adversarial counterexample databases (`src/opd_sql/counterexample.py`).
+
+### 1. Pass@8, schema-grounding, and 1-turn SQLite retry probe
+
+Before retraining, we sampled 8 candidates (`temperature=0.7`, `top_p=0.95`) and ran 1-turn SQLite error retry on `baseline_3b` and `opd_3b_dora` across 55 SaaS and 40 healthcare tasks (`results/all_seeds_v1/probe_passk.json`, $0.76 on 1 H100).
+
+| Model and prompt | SaaS greedy | SaaS retry1 | SaaS maj@8 | SaaS oracle@8 | Health greedy / maj@8 / oracle@8 |
+|---|---:|---:|---:|---:|---|
+| `baseline_3b` + `current` | 23/55 | 23/55 | 28/55 | 32/55 | 35 / 37 / 39 |
+| `opd_3b_dora` + `current` | 29/55 | 30/55 | 36/55 | 40/55 | 33 / 36 / 37 |
+| `baseline_3b` + `grounded` | 27/55 | 27/55 | 33/55 | 41/55 | 29 / 30 / 34 |
+| `opd_3b_dora` + `grounded` | 40/55 | 40/55 | 39/55 | 43/55 | 30 / 32 / 36 |
+
+On the clean `current` prompt, `opd_3b_dora` reached 40/55 `oracle@8`, still 11 answers below the 14B teacher. Execution-filtered majority vote (`maj@8`, using only local SQLite execution with no ground truth) raised `opd_3b_dora` from 29 to 36/55 on SaaS and 33 to 36/40 on healthcare. One-turn SQLite error retry fixed only 1 triggered error across all eight arms because most misses were executable queries with wrong logic. Explicit prompt rules helped SaaS greedy (29 to 40/55) but hurt healthcare (35 to 29 on base, 33 to 30 on OPD).
+
+### 2. Multi-schema SFT vs BF16 OPD and counterexample-rewarded GRPO
+
+We added 367 verified training tasks across three disjoint schemas (E-commerce, Logistics, and HR in `src/opd_sql/synth_schemas.py`), giving 532 total training tasks across four schemas. Each new schema includes minimal pairs for all vs filtered counts, zero-event rate denominators, joined column ownership, and missing-column refusals.
+
+| Arm (`Qwen2.5-3B`, DoRA, `current` prompt) | SaaS greedy | SaaS fam-macro | SaaS maj@8 | SaaS oracle@8 | Health greedy / maj@8 / oracle@8 | GPU $ |
+|---|---:|---:|---:|---:|---|---:|
+| `opd_3b_dora` (1 schema, `lmbda=1.0`, 4-bit) | 29/55 | 0.580 | 36/55 | 40/55 | 33 / 36 / 37 | $3.05 |
+| `sft_multi` (4 schemas, gold SFT, 3 epochs) | 37/55 | 0.703 | 37/55 | 45/55 | 30 / 33 / 35 | $0.49 |
+| `opd_mix_bf16` (4 schemas, `lmbda=0.5`, BF16, 40 steps) | 41/55 | 0.667 | 40/55 | 44/55 | 33 / 36 / 38 | $2.90 |
+| `sft_then_opd_bf16` (`sft_multi`, then 25 steps `lmbda=1.0`) | 35/55 | 0.652 | 38/55 | 46/55 | 31 / 33 / 36 | $3.57 |
+| `opd_mix_then_grpo` (online-filtered, `G=8`, 60 steps, shaped) | 41/55 | 0.630 | 40/55 | 42/55 | 33 / 35 / 38 | $1.29 |
+
+1. Single-stage multi-schema OPD (`opd_mix_bf16`) lifted SaaS greedy accuracy from 29/55 to 41/55 (+12 answers, 100% strict JSON) and held 33/40 greedy and 36/40 `maj@8` on unseen healthcare tasks.
+2. Pure gold SFT (`sft_multi`) raised SaaS greedy to 37/55 and hit 7/7 SaaS and 6/6 healthcare refusals for $0.49, but dropped healthcare greedy to 30/40. Running `lmbda=1.0` OPD on top of `sft_multi` raised SaaS `oracle@8` to 46/55 while leaving greedy at 35/55.
+3. Counterexample verification (`src/opd_sql/counterexample.py`) tests adversarial fixtures with zero-error rows, decoy company names, orphan accounts, multi-child fan-out, and multi-claim visits. It caught all five `error_count > 0` false positives in `opd_3b_dora` and `sql_172` in `baseline_teacher` on the first fixture, and caught zero false positives in `opd_mix_bf16` (41/55 SaaS, 33/40 healthcare).
+4. Online-filtered GRPO (`opd_mix_then_grpo`) screened all 532 training tasks (`338` always right, `140` mixed, `54` always wrong) and trained on the `140` mixed tasks with `G=8`, `lr=5e-6`, `beta=0.04`, and graded partial rewards in `[0.4, 0.7]`. Zero-variance groups dropped from 73% in earlier full-set GRPO to 0-20%, and mean train reward rose from 0.63 to 0.82. Held-out accuracy stayed at 41/55 SaaS and 33/40 healthcare, and `oracle@8` narrowed from 44/55 to 42/55.
+
+Saved outputs for these runs live in `results/all_seeds_v1/probe_passk.json` and `results/all_seeds_v1/multi_v1/`.
+
 ## Historical results on one database per schema
 
 Updated 27 December 2026. In the first version, 36 of the 55 evaluation tasks shared a query template with training. The scorer also rejected some correct unrounded numbers. The current split keeps each SQL family entirely in training or evaluation. The 3B arms were retrained on it, and every saved answer below was scored with the fixed scorer.
@@ -153,5 +189,8 @@ PYTHONPATH=src modal run modal_app.py --mode opd_3b
 PYTHONPATH=src modal run modal_app.py --mode opd_grpo_3b --max-steps 80
 PYTHONPATH=src modal run modal_app.py --mode rollout_difficulty
 PYTHONPATH=src modal run modal_app.py --mode grpo_focus
+PYTHONPATH=src modal run modal_app.py --mode probe_passk
+PYTHONPATH=src modal run modal_app.py --mode multi_schema
+PYTHONPATH=src modal run modal_app.py --mode multi_grpo --max-steps 60
 PYTHONPATH=src uv run --locked python -m opd_sql.report results/all_seeds_v1/family_v2/
 ```

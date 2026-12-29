@@ -12,11 +12,13 @@ We replayed each saved SQL answer on the original synthetic database and 50 more
 |---|---:|---:|
 | 1.5B baseline | 31/55 | No saved run |
 | 3B baseline | 23/55 | 35/40 |
-| 3B OPD | 29/55 | 33/40 |
-| 3B OPD then GRPO | 31/55 | 33/40 |
+| 3B OPD (1 schema, 4-bit teacher) | 29/55 | 33/40 |
+| 3B OPD then GRPO (1 schema) | 31/55 | 33/40 |
+| 3B multi-schema OPD (`lmbda=0.5`, BF16 teacher) | 41/55 | 33/40 (36/40 maj@8) |
+| 3B multi-schema OPD then GRPO (online-filtered, G=8) | 41/55 | 33/40 (35/40 maj@8) |
 | 14B teacher | 51/55 | No saved run |
 
-OPD gained six correct answers on SaaS and lost two on healthcare. The [results](RESULTS.md) explain why the earlier evaluation gave credit for five incorrect error rates. The original split shared query templates with training. We report it separately.
+Training on four synthetic schemas (SaaS plus E-commerce, Logistics, and HR) with `lmbda=0.5` and a BF16 14B teacher raised the 3B student from 29/55 to 41/55 on SaaS while keeping 33/40 greedy and 36/40 majority vote on unseen healthcare tasks. Adding online-filtered multi-schema GRPO on top of that checkpoint cut zero-variance groups to 0-20% during training but left held-out accuracy at 41/55 SaaS and 33/40 healthcare. The [results](RESULTS.md) cover the full probe, multi-schema SFT vs OPD comparison, counterexample fixtures, and GRPO logs.
 
 ## Arms
 
@@ -24,6 +26,9 @@ OPD gained six correct answers on SaaS and lost two on healthcare. The [results]
 2. `opd`: On-policy distillation (Teacher -> Student, DoRA, reverse KL)
 3. `grpo_lora`: Verifiable-reward GRPO with standard LoRA
 4. `grpo_dora_ngu`: DoRA GRPO with a larger rollout group and zero-gradient group statistics
+5. `probe_passk`: Pass@8, schema-grounding prompt, 1-turn SQLite retry, and execution-filtered majority vote
+6. `multi_schema`: 4-schema gold SFT, `lmbda=0.5` BF16 OPD, and SFT then OPD
+7. `multi_grpo`: Online difficulty-filtered GRPO (`G=8`) with shaped counterexample verification
 
 ## Quickstart
 
