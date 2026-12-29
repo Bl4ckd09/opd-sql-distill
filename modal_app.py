@@ -11,6 +11,9 @@ Usage:
     modal run modal_app.py --mode probe_passk
     modal run modal_app.py --mode multi_schema
     modal run modal_app.py --mode multi_grpo
+    modal run modal_app.py --mode student_baseline
+    modal run modal_app.py --mode student_opd
+    modal run modal_app.py --mode bird_and_serving
 """
 
 from __future__ import annotations
@@ -1643,6 +1646,673 @@ def run_multi_grpo(
     )
 
 
+def _apply_chat(tokenizer, msgs: list[dict[str, str]], enable_thinking: bool = False) -> str:
+    try:
+        return tokenizer.apply_chat_template(
+            msgs,
+            tokenize=False,
+            add_generation_prompt=True,
+            enable_thinking=enable_thinking,
+        )
+    except TypeError:
+        return tokenizer.apply_chat_template(
+            msgs, tokenize=False, add_generation_prompt=True
+        )
+
+
+def _eval_counterexample_suite(
+    model,
+    tokenizer,
+    suite: str,
+    tasks: list,
+    label: str,
+    k_eval: int = 8,
+    enable_thinking: bool = False,
+) -> dict:
+    import torch
+    from opd_sql.counterexample import CounterexampleVerifier
+    from opd_sql.probe import (
+        build_messages,
+        select_majority_candidate,
+        summarize_probe_arm,
+    )
+
+    tasks_by_id = {t.task_id: t for t in tasks}
+    rows = []
+    with CounterexampleVerifier(suite, include_seeds=True, shaped=False) as verifier:
+        dev_conn = verifier._get_seed(verifier.seeds[0])
+
+        samples_by_id: dict[str, list[str]] = {}
+        for start in range(0, len(tasks), 4):
+            chunk = tasks[start : start + 4]
+            prompts, owners = [], []
+            for task in chunk:
+                msgs = build_messages(task, suite, "current")
+                text = _apply_chat(tokenizer, msgs, enable_thinking=enable_thinking)
+                prompts.extend([text] * k_eval)
+                owners.extend([task.task_id] * k_eval)
+            inputs = tokenizer(
+                prompts,
+                return_tensors="pt",
+                padding=True,
+                padding_side="left",
+                add_special_tokens=False,
+            ).to(model.device)
+            with torch.no_grad():
+                out = model.generate(
+                    **inputs,
+                    max_new_tokens=192,
+                    do_sample=True,
+                    temperature=0.7,
+                    top_p=0.95,
+                    pad_token_id=tokenizer.eos_token_id,
+                )
+            plen = inputs["input_ids"].shape[1]
+            for tid, seq in zip(owners, out):
+                samples_by_id.setdefault(tid, []).append(
+                    tokenizer.decode(seq[plen:], skip_special_tokens=True)
+                )
+
+        for task in tasks:
+            msgs = build_messages(task, suite, "current")
+            prompt = _apply_chat(tokenizer, msgs, enable_thinking=enable_thinking)
+            inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
+            with torch.no_grad():
+                out = model.generate(
+                    **inputs,
+                    max_new_tokens=192,
+                    do_sample=False,
+                    pad_token_id=tokenizer.eos_token_id,
+                )
+            greedy_text = tokenizer.decode(
+                out[0][inputs["input_ids"].shape[1] :], skip_special_tokens=True
+            )
+            greedy_vr = verifier.score(task, greedy_text)
+
+            comps = samples_by_id[task.task_id]
+            sample_vrs = [verifier.score(task, c) for c in comps]
+            maj_idx, n_exec = select_majority_candidate(dev_conn, comps)
+            maj_vr = sample_vrs[maj_idx]
+
+            rows.append(
+                {
+                    "task_id": task.task_id,
+                    "tier": task.tier,
+                    "greedy": {
+                        "exact_match": greedy_vr.exact_match,
+                        "reward": greedy_vr.reward,
+                        "json_valid": greedy_vr.json_valid,
+                        "error": greedy_vr.error,
+                        "failed_seed": greedy_vr.failed_seed,
+                        "completion": greedy_text,
+                    },
+                    "retry1": {
+                        "triggered": False,
+                        "exact_match": greedy_vr.exact_match,
+                    },
+                    "maj_vote": {
+                        "selected_idx": maj_idx,
+                        "n_executable": n_exec,
+                        "exact_match": maj_vr.exact_match,
+                        "reward": maj_vr.reward,
+                        "error": maj_vr.error,
+                        "failed_seed": maj_vr.failed_seed,
+                        "completion": comps[maj_idx],
+                    },
+                    "oracle_pass_k": any(vr.exact_match for vr in sample_vrs),
+                    "sample_exact": [vr.exact_match for vr in sample_vrs],
+                }
+            )
+
+    summary = summarize_probe_arm(rows, tasks_by_id)
+    print(
+        f"[{label} | {suite}] greedy={summary['greedy_exact']}/{summary['n_tasks']} "
+        f"(fam={summary['greedy_family_macro']:.3f}) "
+        f"maj@{k_eval}={summary['maj_vote_exact']}/{summary['n_tasks']} "
+        f"oracle@{k_eval}={summary['oracle_pass_k']}/{summary['n_tasks']} "
+        f"strict_json={summary['greedy_strict_json']:.3f}"
+    )
+    return {"suite": suite, "summary": summary, "rows": rows}
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=1800,
+    volumes={"/root/.cache/huggingface": hf_cache},
+)
+def run_student_baseline(
+    student_id: str,
+    slug: str,
+    k_eval: int = 8,
+    seed: int = 42,
+) -> dict:
+    """Zero-shot counterexample + 51-DB evaluation for a candidate small student."""
+    import torch
+    import transformers
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from opd_sql.dataset import get_tasks
+    from opd_sql.ood_db import OOD_TASKS
+
+    t0 = time.perf_counter()
+    transformers.set_seed(seed)
+    tokenizer = AutoTokenizer.from_pretrained(student_id)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    tokenizer.padding_side = "left"
+
+    model = AutoModelForCausalLM.from_pretrained(
+        student_id, torch_dtype=torch.bfloat16, device_map="auto"
+    )
+    model.eval()
+    hf_cache.commit()
+
+    saas_eval = _eval_counterexample_suite(
+        model, tokenizer, "saas", get_tasks("eval"), f"base_{slug}", k_eval=k_eval
+    )
+    health_eval = _eval_counterexample_suite(
+        model, tokenizer, "health", list(OOD_TASKS), f"base_{slug}", k_eval=k_eval
+    )
+    total_s = time.perf_counter() - t0
+    gpu = "H100"
+    return json.loads(
+        json.dumps(
+            {
+                "arm": f"base_{slug}",
+                "model": student_id,
+                "seed": seed,
+                "k": k_eval,
+                "gpu": gpu,
+                "elapsed_s": round(total_s, 1),
+                "gpu_cost_usd": round((total_s / 3600.0) * MODAL_RATES_PER_HR[gpu], 4),
+                "saas": saas_eval,
+                "health": health_eval,
+            }
+        )
+    )
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=5400,
+    volumes={"/root/.cache/huggingface": hf_cache, "/checkpoints": ckpt_vol},
+)
+def run_student_opd(
+    student_id: str,
+    teacher_id: str,
+    slug: str,
+    max_steps: int = 70,
+    batch_size: int = 8,
+    grad_accum: int = 2,
+    learning_rate: float = 2e-5,
+    lmbda: float = 0.5,
+    seed: int = 42,
+    k_eval: int = 8,
+    disable_thinking: bool = False,
+) -> dict:
+    """Multi-schema BF16 OPD (lmbda=0.5, beta=1.0) for an upgraded small student."""
+    import gc
+    import random
+
+    import torch
+    import transformers
+    import trl
+    from datasets import Dataset
+    from peft import LoraConfig, get_peft_model
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from opd_sql.dataset import get_tasks
+    from opd_sql.ood_db import OOD_TASKS
+    from opd_sql.synth_schemas import get_synth_tasks
+
+    try:
+        from trl.experimental.gkd import GKDConfig, GKDTrainer
+    except ImportError:
+        from trl import GKDConfig, GKDTrainer
+
+    t0 = time.perf_counter()
+    transformers.set_seed(seed)
+    tokenizer = AutoTokenizer.from_pretrained(student_id)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    tokenizer.padding_side = "left"
+    if disable_thinking:
+        _orig_apply = tokenizer.apply_chat_template
+
+        def _no_think_apply(*args, **kwargs):
+            kwargs.setdefault("enable_thinking", False)
+            return _orig_apply(*args, **kwargs)
+
+        tokenizer.apply_chat_template = _no_think_apply
+
+    all_train = list(get_tasks("train")) + list(get_synth_tasks())
+    rng = random.Random(seed)
+    rng.shuffle(all_train)
+    train_ds = Dataset.from_list(
+        [
+            {
+                "messages": t.to_messages()
+                + [{"role": "assistant", "content": t.reference_completion()}]
+            }
+            for t in all_train
+        ]
+    )
+
+    teacher = AutoModelForCausalLM.from_pretrained(
+        teacher_id, torch_dtype=torch.bfloat16, device_map="auto"
+    )
+    teacher.eval()
+
+    student = AutoModelForCausalLM.from_pretrained(
+        student_id, torch_dtype=torch.bfloat16, device_map="auto"
+    )
+    if student.config.vocab_size != teacher.config.vocab_size:
+        student.resize_token_embeddings(teacher.config.vocab_size)
+
+    peft_cfg = LoraConfig(
+        r=16,
+        lora_alpha=32,
+        lora_dropout=0.05,
+        target_modules=[
+            "q_proj",
+            "k_proj",
+            "v_proj",
+            "o_proj",
+            "gate_proj",
+            "up_proj",
+            "down_proj",
+        ],
+        use_dora=True,
+        task_type="CAUSAL_LM",
+    )
+    student = get_peft_model(student, peft_cfg)
+
+    out_dir = f"/checkpoints/upgrade_v1/opd_{slug}"
+    cfg = GKDConfig(
+        output_dir=out_dir,
+        per_device_train_batch_size=batch_size,
+        gradient_accumulation_steps=grad_accum,
+        learning_rate=learning_rate,
+        max_steps=max_steps,
+        lmbda=lmbda,
+        beta=1.0,
+        max_new_tokens=192,
+        bf16=True,
+        logging_steps=10,
+        save_strategy="no",
+        report_to="none",
+        seed=seed,
+    )
+    trainer = GKDTrainer(
+        model=student,
+        teacher_model=teacher,
+        args=cfg,
+        train_dataset=train_ds,
+        processing_class=tokenizer,
+    )
+    trainer.train()
+    student.save_pretrained(out_dir)
+    log_history = trainer.state.log_history
+    ckpt_vol.commit()
+    elapsed_train = time.perf_counter() - t0
+
+    del teacher
+    gc.collect()
+    torch.cuda.empty_cache()
+
+    eval_model = student.merge_and_unload()
+    eval_model.eval()
+    hf_cache.commit()
+
+    saas_eval = _eval_counterexample_suite(
+        eval_model, tokenizer, "saas", get_tasks("eval"), f"opd_{slug}", k_eval=k_eval
+    )
+    health_eval = _eval_counterexample_suite(
+        eval_model, tokenizer, "health", list(OOD_TASKS), f"opd_{slug}", k_eval=k_eval
+    )
+    total_s = time.perf_counter() - t0
+    gpu = "H100"
+    return json.loads(
+        json.dumps(
+            {
+                "arm": f"opd_{slug}",
+                "student": student_id,
+                "teacher": teacher_id,
+                "n_train_tasks": len(all_train),
+                "max_steps": max_steps,
+                "lmbda": lmbda,
+                "seed": seed,
+                "k": k_eval,
+                "gpu": gpu,
+                "train_s": round(elapsed_train, 1),
+                "elapsed_s": round(total_s, 1),
+                "gpu_cost_usd": round((total_s / 3600.0) * MODAL_RATES_PER_HR[gpu], 4),
+                "versions": {
+                    "trl": str(trl.__version__),
+                    "transformers": str(transformers.__version__),
+                    "torch": str(torch.__version__),
+                },
+                "log_history": log_history,
+                "saas": saas_eval,
+                "health": health_eval,
+            }
+        )
+    )
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=3600,
+    volumes={"/root/.cache/huggingface": hf_cache, "/checkpoints": ckpt_vol},
+)
+def run_bird_eval(limit: int = 100, seed: int = 42) -> dict:
+    """Evaluate base vs OPD Coder 3B, base vs OPD Qwen3-4B, and 14B teacher on BIRD Mini-Dev SQLite."""
+    import gc
+    import urllib.request
+    import zipfile
+
+    import torch
+    import transformers
+    from datasets import load_dataset
+    from peft import PeftModel
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from opd_sql.bird_eval import (
+        build_bird_messages,
+        extract_sqlite_schema,
+        score_bird_completion,
+        stratified_bird_sample,
+        summarize_bird_results,
+    )
+
+    t0 = time.perf_counter()
+    transformers.set_seed(seed)
+
+    # 1. Ensure BIRD Mini-Dev SQLite databases are cached on the HF volume
+    bird_root = Path("/root/.cache/huggingface/bird_minidev")
+    bird_root.mkdir(parents=True, exist_ok=True)
+    zip_path = bird_root / "minidev.zip"
+    if not list(bird_root.rglob("*.sqlite")):
+        url = "https://bird-bench.oss-cn-beijing.aliyuncs.com/minidev.zip"
+        print(f"Downloading BIRD Mini-Dev databases from {url}...")
+        urllib.request.urlretrieve(url, zip_path)
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            zf.extractall(bird_root)
+        hf_cache.commit()
+
+    sqlite_by_db: dict[str, Path] = {}
+    for p in bird_root.rglob("*.sqlite"):
+        sqlite_by_db[p.stem] = p
+    print(f"Found {len(sqlite_by_db)} BIRD SQLite databases")
+
+    # 2. Load BIRD Mini-Dev SQLite questions
+    ds = load_dataset("birdsql/bird_mini_dev", split="mini_dev_sqlite")
+    raw_rows = [dict(r) for r in ds if r["db_id"] in sqlite_by_db]
+    tasks = stratified_bird_sample(raw_rows, limit=limit, seed=seed)
+    schema_cache = {
+        db_id: extract_sqlite_schema(sqlite_by_db[db_id])
+        for db_id in sorted({t["db_id"] for t in tasks})
+    }
+    print(f"Sampled {len(tasks)} BIRD Mini-Dev tasks across {len(schema_cache)} DBs")
+
+    specs = [
+        ("base_qwen25_coder_3b", "Qwen/Qwen2.5-Coder-3B-Instruct", None, False),
+        ("opd_qwen25_coder_3b", "Qwen/Qwen2.5-Coder-3B-Instruct", "/checkpoints/upgrade_v1/opd_qwen25_coder_3b", True),
+        ("base_qwen3_4b", "Qwen/Qwen3-4B", None, False),
+        ("opd_qwen3_4b", "Qwen/Qwen3-4B", "/checkpoints/upgrade_v1/opd_qwen3_4b", False),
+        ("teacher_qwen25_14b", TEACHER_ID, None, False),
+    ]
+
+    ckpt_vol.reload()
+    arms: dict[str, dict] = {}
+    summaries: dict[str, dict] = {}
+
+    for arm_name, base_id, adapter_dir, resized_vocab in specs:
+        t_arm = time.perf_counter()
+        tokenizer = AutoTokenizer.from_pretrained(base_id)
+        if tokenizer.pad_token is None:
+            tokenizer.pad_token = tokenizer.eos_token
+        tokenizer.padding_side = "left"
+
+        model = AutoModelForCausalLM.from_pretrained(
+            base_id, torch_dtype=torch.bfloat16, device_map="auto"
+        )
+        if resized_vocab:
+            model.resize_token_embeddings(152064)
+        if adapter_dir:
+            model = PeftModel.from_pretrained(model, adapter_dir).merge_and_unload()
+        model.eval()
+
+        rows_out = []
+        for task in tasks:
+            db_id = task["db_id"]
+            msgs = build_bird_messages(
+                task["question"], task.get("evidence", ""), schema_cache[db_id]
+            )
+            prompt = _apply_chat(tokenizer, msgs, enable_thinking=False)
+            inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=3584).to(
+                model.device
+            )
+            with torch.no_grad():
+                out = model.generate(
+                    **inputs,
+                    max_new_tokens=256,
+                    do_sample=False,
+                    pad_token_id=tokenizer.eos_token_id,
+                )
+            gen_ids = out[0][inputs["input_ids"].shape[1] :]
+            text = tokenizer.decode(gen_ids, skip_special_tokens=True)
+            verdict = score_bird_completion(sqlite_by_db[db_id], task["SQL"], text, timeout_s=5.0)
+            rows_out.append(
+                {
+                    "question_id": task.get("question_id"),
+                    "db_id": db_id,
+                    "difficulty": task.get("difficulty", "unknown"),
+                    **verdict,
+                    "completion": text,
+                }
+            )
+
+        summary = summarize_bird_results(rows_out)
+        summary["elapsed_s"] = round(time.perf_counter() - t_arm, 1)
+        arms[arm_name] = {"model": base_id, "adapter": adapter_dir, "summary": summary, "rows": rows_out}
+        summaries[arm_name] = summary
+        print(
+            f"[BIRD | {arm_name}] EX={summary['exact']}/{summary['n_tasks']} "
+            f"({summary['ex_acc']*100:.1f}%) strict_json={summary['strict_json_rate']*100:.1f}% "
+            f"exec={summary['sql_executed_rate']*100:.1f}% ({summary['elapsed_s']}s)"
+        )
+
+        del model
+        gc.collect()
+        torch.cuda.empty_cache()
+
+    total_s = time.perf_counter() - t0
+    hf_cache.commit()
+    gpu = "H100"
+    return json.loads(
+        json.dumps(
+            {
+                "dataset": "birdsql/bird_mini_dev:mini_dev_sqlite",
+                "limit": len(tasks),
+                "seed": seed,
+                "gpu": gpu,
+                "elapsed_s": round(total_s, 1),
+                "gpu_cost_usd": round((total_s / 3600.0) * MODAL_RATES_PER_HR[gpu], 4),
+                "summaries": summaries,
+                "arms": arms,
+            }
+        )
+    )
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=1800,
+    volumes={"/root/.cache/huggingface": hf_cache, "/checkpoints": ckpt_vol},
+)
+def run_serving_bench(warmup: int = 5) -> dict:
+    """Measure warm p50/p95 latency, throughput, peak VRAM, and $/1k correct answers on 1 H100."""
+    import gc
+    import statistics
+
+    import torch
+    from peft import PeftModel
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from opd_sql.counterexample import CounterexampleVerifier
+    from opd_sql.dataset import get_tasks
+    from opd_sql.probe import build_messages, select_majority_candidate
+
+    t0 = time.perf_counter()
+    tasks = get_tasks("eval")
+    rate_per_s = MODAL_RATES_PER_HR["H100"] / 3600.0
+
+    specs = [
+        ("opd_qwen25_coder_3b_greedy", "Qwen/Qwen2.5-Coder-3B-Instruct", "/checkpoints/upgrade_v1/opd_qwen25_coder_3b", True, 1),
+        ("opd_qwen25_coder_3b_maj8", "Qwen/Qwen2.5-Coder-3B-Instruct", "/checkpoints/upgrade_v1/opd_qwen25_coder_3b", True, 8),
+        ("opd_qwen3_4b_greedy", "Qwen/Qwen3-4B", "/checkpoints/upgrade_v1/opd_qwen3_4b", False, 1),
+        ("teacher_qwen25_14b_greedy", TEACHER_ID, None, False, 1),
+    ]
+
+    ckpt_vol.reload()
+    results: dict[str, dict] = {}
+
+    for label, base_id, adapter_dir, resized_vocab, k in specs:
+        torch.cuda.empty_cache()
+        torch.cuda.reset_peak_memory_stats()
+
+        tokenizer = AutoTokenizer.from_pretrained(base_id)
+        if tokenizer.pad_token is None:
+            tokenizer.pad_token = tokenizer.eos_token
+        tokenizer.padding_side = "left"
+
+        model = AutoModelForCausalLM.from_pretrained(
+            base_id, torch_dtype=torch.bfloat16, device_map="auto"
+        )
+        if resized_vocab:
+            model.resize_token_embeddings(152064)
+        if adapter_dir:
+            model = PeftModel.from_pretrained(model, adapter_dir).merge_and_unload()
+        model.eval()
+
+        # Warmup
+        for t in tasks[:warmup]:
+            prompt = _apply_chat(tokenizer, build_messages(t, "saas", "current"), enable_thinking=False)
+            inp = tokenizer(prompt, return_tensors="pt").to(model.device)
+            with torch.no_grad():
+                model.generate(**inp, max_new_tokens=64, do_sample=False, pad_token_id=tokenizer.eos_token_id)
+        torch.cuda.synchronize()
+
+        latencies_ms: list[float] = []
+        total_out_tokens = 0
+        correct = 0
+
+        with CounterexampleVerifier("saas", include_seeds=True, shaped=False) as verifier:
+            dev_conn = verifier._get_seed(verifier.seeds[0])
+            t_bench = time.perf_counter()
+            for task in tasks:
+                prompt = _apply_chat(tokenizer, build_messages(task, "saas", "current"), enable_thinking=False)
+                t_req = time.perf_counter()
+                if k == 1:
+                    inp = tokenizer(prompt, return_tensors="pt").to(model.device)
+                    with torch.no_grad():
+                        out = model.generate(
+                            **inp,
+                            max_new_tokens=192,
+                            do_sample=False,
+                            pad_token_id=tokenizer.eos_token_id,
+                        )
+                    torch.cuda.synchronize()
+                    dt_ms = (time.perf_counter() - t_req) * 1000.0
+                    gen = out[0][inp["input_ids"].shape[1] :]
+                    total_out_tokens += int(gen.shape[0])
+                    text = tokenizer.decode(gen, skip_special_tokens=True)
+                    vr = verifier.score(task, text)
+                else:
+                    inp = tokenizer(
+                        [prompt] * k,
+                        return_tensors="pt",
+                        padding=True,
+                        padding_side="left",
+                        add_special_tokens=False,
+                    ).to(model.device)
+                    with torch.no_grad():
+                        out = model.generate(
+                            **inp,
+                            max_new_tokens=192,
+                            do_sample=True,
+                            temperature=0.7,
+                            top_p=0.95,
+                            pad_token_id=tokenizer.eos_token_id,
+                        )
+                    torch.cuda.synchronize()
+                    dt_ms = (time.perf_counter() - t_req) * 1000.0
+                    plen = inp["input_ids"].shape[1]
+                    comps = []
+                    for i in range(k):
+                        gen = out[i][plen:]
+                        total_out_tokens += int(gen.shape[0])
+                        comps.append(tokenizer.decode(gen, skip_special_tokens=True))
+                    maj_idx, _ = select_majority_candidate(dev_conn, comps)
+                    vr = verifier.score(task, comps[maj_idx])
+
+                latencies_ms.append(dt_ms)
+                correct += int(bool(vr.exact_match))
+
+            bench_s = time.perf_counter() - t_bench
+
+        peak_vram_gb = round(torch.cuda.max_memory_allocated() / 1e9, 2)
+        sorted_lat = sorted(latencies_ms)
+        p50 = round(statistics.median(sorted_lat), 1)
+        p95 = round(sorted_lat[min(len(sorted_lat) - 1, int(0.95 * len(sorted_lat)))], 1)
+        mean_ms = round(sum(sorted_lat) / len(sorted_lat), 1)
+        qps = round(len(tasks) / bench_s, 2)
+        tok_s = round(total_out_tokens / bench_s, 1)
+        usd_1k_q = round((1000.0 / (len(tasks) / bench_s)) * rate_per_s, 4)
+        acc = correct / len(tasks)
+        usd_1k_correct = round(usd_1k_q / acc, 4) if acc > 0 else None
+
+        results[label] = {
+            "model": base_id,
+            "adapter": adapter_dir,
+            "k": k,
+            "exact": correct,
+            "n_tasks": len(tasks),
+            "acc": round(acc, 4),
+            "p50_ms": p50,
+            "p95_ms": p95,
+            "mean_ms": mean_ms,
+            "qps": qps,
+            "out_tok_per_s": tok_s,
+            "peak_vram_gb": peak_vram_gb,
+            "usd_per_1k_queries": usd_1k_q,
+            "usd_per_1k_correct": usd_1k_correct,
+        }
+        print(
+            f"[SERVING | {label}] acc={correct}/{len(tasks)} p50={p50}ms p95={p95}ms "
+            f"qps={qps} tok/s={tok_s} vram={peak_vram_gb}GB $/1k_correct=${usd_1k_correct}"
+        )
+
+        del model
+        gc.collect()
+        torch.cuda.empty_cache()
+
+    total_s = time.perf_counter() - t0
+    gpu = "H100"
+    return json.loads(
+        json.dumps(
+            {
+                "gpu": gpu,
+                "hourly_rate_usd": MODAL_RATES_PER_HR[gpu],
+                "elapsed_s": round(total_s, 1),
+                "gpu_cost_usd": round((total_s / 3600.0) * MODAL_RATES_PER_HR[gpu], 4),
+                "results": results,
+            }
+        )
+    )
+
+
 @app.local_entrypoint()
 def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
     out_dir = Path("results/all_seeds_v1/family_v2")
@@ -1837,5 +2507,78 @@ def main(mode: str = "smoke", limit: int = 12, max_steps: int = 80):
             f"| health={res['health']['summary']['greedy_exact']}/40 "
             f"(maj={res['health']['summary']['maj_vote_exact']}/40)"
         )
+    elif mode == "student_baseline":
+        up_dir = out_dir.parent / "upgrade_v1"
+        up_dir.mkdir(parents=True, exist_ok=True)
+        candidates = [
+            ("Qwen/Qwen2.5-Coder-3B-Instruct", "qwen25_coder_3b"),
+            ("Qwen/Qwen3-4B", "qwen3_4b"),
+        ]
+        jobs = [
+            (slug, run_student_baseline.spawn(student_id=mid, slug=slug))
+            for mid, slug in candidates
+        ]
+        for slug, handle in jobs:
+            res = handle.get()
+            path = up_dir / f"base_{slug}.json"
+            path.write_text(json.dumps(res, indent=2))
+            print(
+                f"Saved {path} | cost=${res['gpu_cost_usd']:.4f} "
+                f"| saas={res['saas']['summary']['greedy_exact']}/55 "
+                f"(maj={res['saas']['summary']['maj_vote_exact']}/55, "
+                f"oracle={res['saas']['summary']['oracle_pass_k']}/55) "
+                f"| health={res['health']['summary']['greedy_exact']}/40 "
+                f"(maj={res['health']['summary']['maj_vote_exact']}/40)"
+            )
+    elif mode == "student_opd":
+        up_dir = out_dir.parent / "upgrade_v1"
+        up_dir.mkdir(parents=True, exist_ok=True)
+        specs = [
+            ("Qwen/Qwen2.5-Coder-3B-Instruct", TEACHER_ID, "qwen25_coder_3b", False),
+            ("Qwen/Qwen3-4B", "Qwen/Qwen3-14B", "qwen3_4b", True),
+        ]
+        jobs = [
+            (
+                slug,
+                run_student_opd.spawn(
+                    student_id=sid,
+                    teacher_id=tid,
+                    slug=slug,
+                    max_steps=max_steps,
+                    disable_thinking=dt,
+                ),
+            )
+            for sid, tid, slug, dt in specs
+        ]
+        for slug, handle in jobs:
+            res = handle.get()
+            path = up_dir / f"opd_{slug}.json"
+            path.write_text(json.dumps(res, indent=2))
+            print(
+                f"Saved {path} | cost=${res['gpu_cost_usd']:.4f} "
+                f"| saas={res['saas']['summary']['greedy_exact']}/55 "
+                f"(maj={res['saas']['summary']['maj_vote_exact']}/55, "
+                f"oracle={res['saas']['summary']['oracle_pass_k']}/55) "
+                f"| health={res['health']['summary']['greedy_exact']}/40 "
+                f"(maj={res['health']['summary']['maj_vote_exact']}/40)"
+            )
+    elif mode == "bird_and_serving":
+        h_bird = run_bird_eval.spawn(limit=100)
+        h_serv = run_serving_bench.spawn()
+
+        serv_res = h_serv.get()
+        serv_path = out_dir.parent / "serving_bench.json"
+        serv_path.write_text(json.dumps(serv_res, indent=2))
+        print(f"Saved {serv_path} | cost=${serv_res['gpu_cost_usd']:.4f}")
+
+        bird_res = h_bird.get()
+        bird_path = out_dir.parent / "bird_minidev_100.json"
+        bird_path.write_text(json.dumps(bird_res, indent=2))
+        print(f"Saved {bird_path} | cost=${bird_res['gpu_cost_usd']:.4f}")
+    elif mode == "bird_eval":
+        bird_res = run_bird_eval.remote(limit=100)
+        bird_path = out_dir.parent / "bird_minidev_100.json"
+        bird_path.write_text(json.dumps(bird_res, indent=2))
+        print(f"Saved {bird_path} | cost=${bird_res['gpu_cost_usd']:.4f}")
     else:
         raise ValueError(f"Unknown mode: {mode}")

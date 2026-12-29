@@ -11,14 +11,14 @@ We replayed each saved SQL answer on the original synthetic database and 50 more
 | Model | SaaS (55 tasks) | Healthcare (40 tasks) |
 |---|---:|---:|
 | 1.5B baseline | 31/55 | No saved run |
-| 3B baseline | 23/55 | 35/40 |
+| 3B baseline (`Qwen2.5-3B`) | 23/55 | 35/40 |
 | 3B OPD (1 schema, 4-bit teacher) | 29/55 | 33/40 |
-| 3B OPD then GRPO (1 schema) | 31/55 | 33/40 |
-| 3B multi-schema OPD (`lmbda=0.5`, BF16 teacher) | 41/55 | 33/40 (36/40 maj@8) |
-| 3B multi-schema OPD then GRPO (online-filtered, G=8) | 41/55 | 33/40 (35/40 maj@8) |
-| 14B teacher | 51/55 | No saved run |
+| 3B multi-schema OPD (`Qwen2.5-3B`, `lmbda=0.5`, BF16) | 41/55 | 33/40 (36/40 maj@8) |
+| 3B multi-schema OPD (`Qwen2.5-Coder-3B`, 70 steps, BF16) | 47/55 (49/55 maj@8) | 36/40 |
+| 4B multi-schema OPD (`Qwen3-4B`, 70 steps, BF16) | 48/55 | 34/40 (35/40 maj@8) |
+| 14B teacher (`Qwen2.5-14B`) | 51/55 | 38/40 (historical) |
 
-Training on four synthetic schemas (SaaS plus E-commerce, Logistics, and HR) with `lmbda=0.5` and a BF16 14B teacher raised the 3B student from 29/55 to 41/55 on SaaS while keeping 33/40 greedy and 36/40 majority vote on unseen healthcare tasks. Adding online-filtered multi-schema GRPO on top of that checkpoint cut zero-variance groups to 0-20% during training but left held-out accuracy at 41/55 SaaS and 33/40 healthcare. The [results](RESULTS.md) cover the full probe, multi-schema SFT vs OPD comparison, counterexample fixtures, and GRPO logs.
+Training on four synthetic schemas (SaaS plus E-commerce, Logistics, and HR) with `lmbda=0.5` and a BF16 14B teacher raised `Qwen2.5-Coder-3B` from 37/55 to 47/55 greedy (49/55 majority vote, 52/55 oracle@8) on SaaS and from 31/40 to 36/40 on unseen healthcare tasks, at 765 ms p50 latency and $1.07 per 1,000 correct SaaS answers on one H100 versus 1,142 ms and $1.59 for the 14B teacher. On 100 stratified BIRD Mini-Dev SQLite tasks with a schema-only prompt, both distilled models beat their bases (`6% -> 8%` and `6% -> 9%` EX, `56% -> 96%` strict JSON for Coder 3B), while the 14B teacher reached `15%` EX without sample cell values. The [results](RESULTS.md) cover all runs, counterexample fixtures, serving numbers, and BIRD transfer logs.
 
 ## Arms
 
@@ -54,6 +54,8 @@ The benchmark code is [MIT licensed](LICENSE). The SQLite fixtures are generated
 |---|---|
 | [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct) | Apache 2.0 |
 | [Qwen2.5-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct) | [Qwen Research License](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/aa8e72537993ba99e69dfaafa59ed015b17504d1/LICENSE). Research and evaluation only. Commercial use requires a separate license from Alibaba Cloud. |
+| [Qwen2.5-Coder-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct) | [Qwen Research License](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct/blob/main/LICENSE). Research and evaluation only. |
+| [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B) / [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B) | Apache 2.0 |
 | [Qwen2.5-14B-Instruct](https://huggingface.co/Qwen/Qwen2.5-14B-Instruct) | Apache 2.0 |
 
 The project's MIT license does not cover the upstream checkpoints or change their terms.
