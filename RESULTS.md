@@ -56,6 +56,44 @@ We added 367 verified training tasks across three disjoint schemas (E-commerce, 
 
 Saved outputs for these runs live in `results/all_seeds_v1/probe_passk.json` and `results/all_seeds_v1/multi_v1/`.
 
+### 3. Student upgrade (`Qwen2.5-Coder-3B` and `Qwen3-4B`), serving cost, and BIRD Mini-Dev transfer
+
+Added 29 December 2026. Running 70-step 4-schema BF16 OPD (`lmbda=0.5`, `beta=1.0`, `bs=8 x ga=2`) on `Qwen2.5-Coder-3B-Instruct` (teacher: `Qwen2.5-14B-Instruct`) and `Qwen3-4B` (non-thinking, teacher: `Qwen3-14B`) closed most of the remaining synthetic gap (`results/all_seeds_v1/upgrade_v1/`).
+
+| Model (clean `current` prompt) | SaaS greedy | SaaS fam-macro | SaaS maj@8 / oracle@8 | Health greedy / maj@8 / oracle@8 | GPU $ |
+|---|---:|---:|---|---|---:|
+| `base_qwen25_coder_3b` (zero-shot) | 37/55 | 0.594 | 41 / 45 | 31 / 34 / 38 | $0.33 |
+| `opd_qwen25_coder_3b` (70-step BF16 OPD) | 47/55 | 0.812 | 49 / 52 | 36 / 36 / 39 | $4.09 |
+| `base_qwen3_4b` (zero-shot, non-thinking) | 45/55 | 0.703 | 47 / 48 | 35 / 35 / 36 | $0.41 |
+| `opd_qwen3_4b` (70-step BF16 OPD) | 48/55 | 0.768 | 47 / 50 | 34 / 35 / 37 | $5.44 |
+
+`opd_qwen25_coder_3b` gained 10 SaaS answers and 5 unseen healthcare answers over its base (reaching 100% strict JSON on both suites, up from 90.9% and 65.0%). Three of its 8 remaining SaaS misses (`sql_019`, `sql_126`, `sql_172`) are shared with the 14B teacher, and three (`sql_093`, `sql_096`, `sql_099`) are fixed by `maj@8`.
+
+#### Warm H100 serving benchmark (55 SaaS prompts, BF16, same engine)
+
+Measured in one container (`results/all_seeds_v1/serving_bench.json`, $0.33, 5 warmup prompts discarded, H100 at $4.29/hr).
+
+| Arm | SaaS exact | p50 ms | p95 ms | QPS | Peak VRAM | $/1k correct |
+|---|---:|---:|---:|---:|---:|---:|
+| `opd_qwen25_coder_3b` (greedy) | 47/55 | 765.4 | 1,231.9 | 1.31 | 9.42 GB | $1.07 |
+| `opd_qwen25_coder_3b` (maj@8) | 47/55 | 935.4 | 1,958.2 | 0.99 | 9.42 GB | $1.41 |
+| `opd_qwen3_4b` (greedy) | 48/55 | 1,000.7 | 1,552.3 | 1.02 | 8.58 GB | $1.34 |
+| `teacher_qwen25_14b` (greedy) | 51/55 | 1,142.2 | 2,273.9 | 0.81 | 29.74 GB | $1.59 |
+
+#### Real-world transfer on BIRD Mini-Dev SQLite (100 stratified tasks)
+
+Evaluated across 11 BIRD Mini-Dev SQLite databases with a compact schema-only prompt and no sample cell values (`results/all_seeds_v1/bird_minidev_100.json`, $1.22).
+
+| Model | BIRD EX (100) | Strict JSON % | SQL executed % |
+|---|---:|---:|---:|
+| `base_qwen25_coder_3b` | 6/100 | 56.0% | 52.0% |
+| `opd_qwen25_coder_3b` | 8/100 | 96.0% | 54.0% |
+| `base_qwen3_4b` | 6/100 | 95.0% | 62.0% |
+| `opd_qwen3_4b` | 9/100 | 97.0% | 68.0% |
+| `teacher_qwen25_14b` | 15/100 | 94.0% | 74.0% |
+
+Both distilled models beat their bases on every BIRD metric (execution accuracy, SQL execution rate, and strict JSON compliance). Absolute EX stays low even for the 14B teacher (15%) because BIRD databases have wide schemas and literal string filters that need sample cell values and column descriptions.
+
 ## Historical results on one database per schema
 
 Updated 27 December 2026. In the first version, 36 of the 55 evaluation tasks shared a query template with training. The scorer also rejected some correct unrounded numbers. The current split keeps each SQL family entirely in training or evaluation. The 3B arms were retrained on it, and every saved answer below was scored with the fixed scorer.

@@ -47,18 +47,44 @@ def evaluation(data, verifier):
         yield key, 0, row["exact_match"], score.exact_match, score.reward, score.failed_seed
 
 
+def _probe_rows(rows, verifier):
+    seen = set()
+    for row in rows:
+        key = row["task_id"]
+        task = TASKS[key]
+        if key in seen or row["tier"] != task.tier:
+            raise ValueError(f"Invalid task {key}")
+        seen.add(key)
+        greedy = row["greedy"]
+        score = verifier.score(task, greedy["completion"])
+        yield key, 0, greedy["exact_match"], score.exact_match, score.reward, score.failed_seed
+
+
 def replay(folder):
     with ExitStack() as stack:
         pool = {suite: stack.enter_context(MultiDBVerifier(suite)) for suite in SEEDS}
         for path in sorted(folder.rglob("*.json")):
             source = str(path.relative_to(folder))
             data = json.loads(path.read_text())
+            if "dataset" in data or "hourly_rate_usd" in data:
+                continue
             if "rows" in data:
                 new = replay_rollouts(data, pool["train"])
                 for old, row in zip(data["rows"], new, strict=True):
                     for i, saved in enumerate(old["exact"]):
                         yield (source, "train", row["task_id"], i, saved, row["exact"][i],
                                row["rewards"][i], row["failed_seeds"][i])
+                continue
+            if "arms" in data and isinstance(data["arms"], dict):
+                for arm_key, arm in data["arms"].items():
+                    suite = arm["suite"]
+                    for result in _probe_rows(arm["rows"], pool[suite]):
+                        yield (f"{source}#{arm_key}", suite, *result)
+                continue
+            if "saas" in data and "health" in data and "rows" in data["saas"]:
+                for suite in ("saas", "health"):
+                    for result in _probe_rows(data[suite]["rows"], pool[suite]):
+                        yield (source, suite, *result)
                 continue
             if "id" in data or "ood" in data:
                 arms = [("saas", data["id"]), ("health", data["ood"])]

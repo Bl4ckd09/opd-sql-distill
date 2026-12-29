@@ -1,0 +1,72 @@
+{
+  "gpu": "H100",
+  "hourly_rate_usd": 4.29,
+  "elapsed_s": 276.1,
+  "gpu_cost_usd": 0.329,
+  "results": {
+    "opd_qwen25_coder_3b_greedy": {
+      "model": "Qwen/Qwen2.5-Coder-3B-Instruct",
+      "adapter": "/checkpoints/upgrade_v1/opd_qwen25_coder_3b",
+      "k": 1,
+      "exact": 47,
+      "n_tasks": 55,
+      "acc": 0.8545,
+      "p50_ms": 765.4,
+      "p95_ms": 1231.9,
+      "mean_ms": 754.8,
+      "qps": 1.31,
+      "out_tok_per_s": 58.1,
+      "peak_vram_gb": 9.42,
+      "usd_per_1k_queries": 0.9114,
+      "usd_per_1k_correct": 1.0665
+    },
+    "opd_qwen25_coder_3b_maj8": {
+      "model": "Qwen/Qwen2.5-Coder-3B-Instruct",
+      "adapter": "/checkpoints/upgrade_v1/opd_qwen25_coder_3b",
+      "k": 8,
+      "exact": 47,
+      "n_tasks": 55,
+      "acc": 0.8545,
+      "p50_ms": 935.4,
+      "p95_ms": 1958.2,
+      "mean_ms": 1001.5,
+      "qps": 0.99,
+      "out_tok_per_s": 381.7,
+      "peak_vram_gb": 9.42,
+      "usd_per_1k_queries": 1.2074,
+      "usd_per_1k_correct": 1.4129
+    },
+    "opd_qwen3_4b_greedy": {
+      "model": "Qwen/Qwen3-4B",
+      "adapter": "/checkpoints/upgrade_v1/opd_qwen3_4b",
+      "k": 1,
+      "exact": 48,
+      "n_tasks": 55,
+      "acc": 0.8727,
+      "p50_ms": 1000.7,
+      "p95_ms": 1552.3,
+      "mean_ms": 966.6,
+      "qps": 1.02,
+      "out_tok_per_s": 46.3,
+      "peak_vram_gb": 8.58,
+      "usd_per_1k_queries": 1.1658,
+      "usd_per_1k_correct": 1.3358
+    },
+    "teacher_qwen25_14b_greedy": {
+      "model": "Qwen/Qwen2.5-14B-Instruct",
+      "adapter": null,
+      "k": 1,
+      "exact": 51,
+      "n_tasks": 55,
+      "acc": 0.9273,
+      "p50_ms": 1142.2,
+      "p95_ms": 2273.9,
+      "mean_ms": 1224.9,
+      "qps": 0.81,
+      "out_tok_per_s": 38.7,
+      "peak_vram_gb": 29.74,
+      "usd_per_1k_queries": 1.4721,
+      "usd_per_1k_correct": 1.5876
+    }
+  }
+}
