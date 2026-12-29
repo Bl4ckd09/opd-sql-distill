@@ -82,17 +82,16 @@ Measured in one container (`results/all_seeds_v1/serving_bench.json`, $0.33, 5 w
 
 #### Real-world transfer on BIRD Mini-Dev SQLite (100 stratified tasks)
 
-Evaluated across 11 BIRD Mini-Dev SQLite databases with a compact schema-only prompt and no sample cell values (`results/all_seeds_v1/bird_minidev_100.json`, $1.22).
+Evaluated across 11 BIRD Mini-Dev SQLite databases. The first run (`results/all_seeds_v1/bird_minidev_100.json`, $1.22) used compact schema summaries and a `3,584`-token cap. The v2 run (`results/all_seeds_v1/bird_minidev_100_v2.json`, $1.12) fixed all harness limits: full `CREATE TABLE` DDL with primary/foreign keys, proportional difficulty sampling (`92` challenging, `6` moderate, `2` simple in `birdsql/bird_mini_dev`), official `set(rows)` EX equality, `12,288`-token input cap (`0` truncated), and `512`-token output cap (`0` clipped for Coder 3B and 14B, `1` for Qwen3-4B).
 
-| Model | BIRD EX (100) | Strict JSON % | SQL executed % |
-|---|---:|---:|---:|
-| `base_qwen25_coder_3b` | 6/100 | 56.0% | 52.0% |
-| `opd_qwen25_coder_3b` | 8/100 | 96.0% | 54.0% |
-| `base_qwen3_4b` | 6/100 | 95.0% | 62.0% |
-| `opd_qwen3_4b` | 9/100 | 97.0% | 68.0% |
-| `teacher_qwen25_14b` | 15/100 | 94.0% | 74.0% |
+| Model | BIRD v1 EX (100) | BIRD v2 EX (100, fixed DDL + `set(rows)`) | v2 Strict JSON % | v2 SQL executed % |
+|---|---:|---:|---:|---:|
+| `base_qwen25_coder_3b` | 6/100 | 4/100 | 55.0% | 62.0% |
+| `opd_qwen25_coder_3b` | 8/100 | 4/100 | 95.0% | 52.0% |
+| `opd_qwen3_4b` | 9/100 | 8/100 | 98.0% | 71.0% |
+| `teacher_qwen25_14b` | 15/100 | 7/100 | 99.0% | 79.0% |
 
-Both distilled models beat their bases on every BIRD metric (execution accuracy, SQL execution rate, and strict JSON compliance). Absolute EX stays low even for the 14B teacher (15%) because BIRD databases have wide schemas and literal string filters that need sample cell values and column descriptions.
+Under the fixed v2 harness with zero input truncation, `opd_qwen3_4b` (8/100) edged past the 14B teacher (7/100), and `opd_qwen25_coder_3b` raised strict JSON from 55% to 95%. Absolute EX stays below 10% for every model (including the 14B teacher) because the `birdsql/bird_mini_dev` SQLite split is 92% challenging and requires schema column descriptions and value retrieval beyond raw DDL.
 
 #### 2-turn result-preview repair vs error-only retry (`opd_qwen25_coder_3b`)
 

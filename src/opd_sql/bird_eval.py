@@ -41,6 +41,20 @@ def extract_sqlite_schema(db_path: str | Path) -> str:
         conn.close()
 
 
+def extract_sqlite_ddl(db_path: str | Path) -> str:
+    """Extract official CREATE TABLE DDL statements (preserving PKs, FKs, and quoted identifiers)."""
+    uri = f"file:{Path(db_path).resolve()}?mode=ro"
+    conn = sqlite3.connect(uri, uri=True)
+    try:
+        rows = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' "
+            "AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL ORDER BY name"
+        ).fetchall()
+        return "Database schema (SQLite DDL):\n\n" + "\n\n".join(r[0].strip() for r in rows)
+    finally:
+        conn.close()
+
+
 def build_bird_messages(
     question: str, evidence: str, schema_text: str
 ) -> list[dict[str, str]]:
@@ -64,31 +78,52 @@ def build_bird_messages(
 def stratified_bird_sample(
     rows: list[dict[str, Any]], limit: int = 100, seed: int = 42
 ) -> list[dict[str, Any]]:
-    """Deterministically sample `limit` BIRD tasks stratified by (db_id, difficulty)."""
+    """Deterministically sample `limit` BIRD tasks proportional to true difficulty mix, balanced by db_id."""
     if len(rows) <= limit:
         return list(rows)
     rng = random.Random(seed)
-    buckets: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    by_diff: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    diff_totals: Counter[str] = Counter()
     for row in rows:
-        key = (str(row["db_id"]), str(row.get("difficulty", "unknown")))
-        buckets.setdefault(key, []).append(row)
-    for bucket in buckets.values():
-        rng.shuffle(bucket)
+        diff = str(row.get("difficulty", "unknown"))
+        db_id = str(row["db_id"])
+        by_diff.setdefault(diff, {}).setdefault(db_id, []).append(row)
+        diff_totals[diff] += 1
 
-    keys = sorted(buckets.keys())
+    for db_map in by_diff.values():
+        for bucket in db_map.values():
+            rng.shuffle(bucket)
+
+    # Allocate quotas proportional to true difficulty distribution
+    total = sum(diff_totals.values())
+    diffs = sorted(diff_totals.keys())
+    quotas = {d: int(round(limit * diff_totals[d] / total)) for d in diffs}
+    while sum(quotas.values()) > limit:
+        largest = max(diffs, key=lambda d: quotas[d])
+        quotas[largest] -= 1
+    while sum(quotas.values()) < limit:
+        largest = max(diffs, key=lambda d: diff_totals[d] - quotas[d])
+        quotas[largest] += 1
+
     selected: list[dict[str, Any]] = []
-    idx = 0
-    while len(selected) < limit:
-        progressed = False
-        for k in keys:
-            if len(selected) >= limit:
+    for diff in diffs:
+        target = quotas[diff]
+        db_map = by_diff[diff]
+        db_ids = sorted(db_map.keys())
+        taken = 0
+        idx = 0
+        while taken < target:
+            progressed = False
+            for db_id in db_ids:
+                if taken >= target:
+                    break
+                if idx < len(db_map[db_id]):
+                    selected.append(db_map[db_id][idx])
+                    taken += 1
+                    progressed = True
+            if not progressed:
                 break
-            if idx < len(buckets[k]):
-                selected.append(buckets[k][idx])
-                progressed = True
-        if not progressed:
-            break
-        idx += 1
+            idx += 1
     return selected
 
 
@@ -188,7 +223,8 @@ def score_bird_completion(
             "error": f"gold_error: {err_gold}",
         }
 
-    exact = _normalize_result(pred_rows) == _normalize_result(gold_rows)
+    # Official BIRD EX comparator: raw row set equality (set(pred_rows) == set(gold_rows))
+    exact = set(pred_rows) == set(gold_rows)
     return {
         "exact_match": exact,
         "json_valid": parsed.valid,
